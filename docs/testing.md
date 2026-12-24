@@ -1,0 +1,69 @@
+# Verification evidence
+
+Verification was performed locally on 24 December 2026 with Node.js 22, PostgreSQL 17 and Redis 7. Database and Redis services ran in Docker. The final workload targeted the production Docker API image.
+
+## Build and contract tests
+
+`npm run build` passes. The production multi-stage Docker image builds successfully and starts with healthy PostgreSQL and Redis dependencies. The service exposes `/docs`, `/openapi.json`, `/health` and `/ready`.
+
+The final `npm test` run passed **23 tests**, with no failures, skips or cancellations, in approximately 16.1 seconds. Tests use real database connections and isolated state.
+
+Coverage includes the following independent behaviors.
+
+- OpenAPI structural validation and required endpoint documentation.
+- Missing JWTs, role restrictions, input validation and cross-customer ownership checks.
+- Password hashing, login and rejection of admin self-registration.
+- Fifty concurrent requests using one idempotency key, including a conflicting payload afterward.
+- Payment-gated acceptance and rejection of illegal state skips.
+- Forged, stale and tampered webhook signatures, amount mismatches and concurrent replay attempts.
+- Forty parallel dispatch attempts for one order and thirty parallel accepts of one offer.
+- Twenty orders competing for one capacity-two rider, including contention retries.
+- Freshness filtering, stale GEO cleanup and geographic candidate selection.
+- Late acceptance before expiry processing and redispatch to a different rider.
+- Acceptance racing cancellation and acceptance racing expiration.
+- Valid route enumeration and rejection of geographically conflicting batches.
+- Acceptance revalidation when another order has already been picked up.
+- Successful two-order delivery with exact capacity release and terminal-state protection.
+- Rider location rate limiting and the consistent 429 envelope.
+- Timestamp-based delay classification restricted to admins.
+- AI tool execution, returning function results to the provider, rejecting another order ID and ignoring invented model prose.
+- Actual background queue consumption after a READY outbox event.
+- SSE initial state, live location and ETA updates, and rejection of an unrelated customer.
+
+One intermediate test process timed out while Docker build/deployment work was in progress. A clean rerun after the services started passed all 23 tests. The evidence above refers to that completed run.
+
+## Final production-container simulation
+
+The command was `npm run simulate -- --riders 100 --orders 300 --duration 120 --report simulation-report-final.json`.
+
+| Measurement                             | Result                        |
+| --------------------------------------- | ----------------------------- |
+| Orders created and paid                 | 300                           |
+| Riders                                  | 100                           |
+| Orders assigned                         | 300                           |
+| Orders delivered                        | 300                           |
+| Orders left pending                     | 0                             |
+| Elapsed time                            | 55.527 seconds                |
+| GPS writes                              | 1,100                         |
+| Movement errors                         | 0                             |
+| Multiple-offer observations             | 135                           |
+| Observed double assignments             | 0                             |
+| Median ready-to-accept latency          | 5.934 seconds                 |
+| 95th percentile ready-to-accept latency | 22.387 seconds                |
+| Travel acceleration                     | 30 times estimated real speed |
+
+The sanitized machine-readable report is in `docs/load-test.json`. Multiple-offer observations count occasions when a rider retrieved more than one pending offer. They are not a count of unique optimized routes.
+
+The simulator creates a burst and polls for acceptance after creating orders. Reported ready-to-accept latency includes that client behavior and waiting for rider capacity. With 100 capacity-two riders, at most 200 deliveries can be active or reserved simultaneously. These numbers do not establish a production dispatch latency SLA or realistic city delivery times.
+
+A prior development-server simulation also delivered 300 orders. After both runs, `npm run audit` checked **600 delivered orders** and found **zero double assignments** and **zero capacity-counter violations**. The SQL audit compares each rider's active counter against actual READY/PICKED_UP orders, and its reserved counter against pending offers, in addition to the configured capacity ceiling.
+
+## Boundaries of the evidence
+
+A real AI provider call was not made because no real OpenAI API key was supplied. Tests emulate the provider's function-call responses and verify the request/result exchange against real order data. The configured fallback is visible in API responses.
+
+The ETA is a geographic approximation. No traffic feed, road-routing service, real payment settlement or actual refund execution is integrated. Payment success and replay protection use the specified mock webhook contract.
+
+The Docker deployment is local. Public hosting, repository visibility and the final GitHub push are not claimed as verified. No frontend was added because the evaluation targets the API.
+
+The tests establish the described invariants under the tested workloads. They do not establish multi-region behavior, a large-city GPS throughput benchmark or behavior under every infrastructure failure.

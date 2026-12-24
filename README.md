@@ -1,15 +1,97 @@
-# Tomato Live backend
+# Tomato Live
 
-Work in progress. This implementation has not yet passed integration tests. Do not treat it as deployment ready.
+A food delivery backend with PostgreSQL transactions, Redis GEO, BullMQ dispatch, SSE tracking and grounded AI tool calling. The API is the deliverable. No frontend is required.
 
-Use Node 22+, PostgreSQL 17 and Redis 7. Copy `.env.example` to `.env`, install dependencies with `npm install`, start database services with `docker compose up -d`, then run `npm run dev`. The server initializes its SQL schema at startup. API documentation is exposed at `/docs`. Run `npm run simulate` against a running backend to create 200 paid orders and 100 riders.
+## Run locally
 
-All authenticated endpoints use `Authorization: Bearer <token>`. Evaluation actor creation requires `ENABLE_EVAL_ENDPOINTS=true`. Its request and response match the brief. Actor tokens carry lowercase customer, restaurant and rider roles.
+Use Node.js 22 or later and Docker Desktop. Install dependencies with `npm ci`. Copy `.env.example` to `.env` and replace `JWT_SECRET` with a random string of at least 32 characters. The example contains local development database credentials and the webhook secret required by the evaluation brief. Keep real credentials in the ignored `.env` file.
 
-Create orders with `{restaurant_id,total,delivery_address:{lat,lng}}` and an `Idempotency-Key` header. Amounts use integer minor currency units. Payment webhooks use the exact body and HMAC header specified in the brief. Configure `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test` for evaluation. The restaurant explicitly accepts after payment and then marks READY. Assigned riders mark PICKED_UP and DELIVERED through the status endpoint.
+```sh
+docker compose up -d
+npm run dev
+```
 
-Tracking uses `GET /api/orders/:id/track` with bearer authentication. Events have type `update` and contain status, current rider location, estimated arrival minutes and delay classification. A fetch streaming client can supply authentication headers. Tracking currently polls backend state every second.
+The API runs at http://localhost:3000 and Swagger UI at http://localhost:3000/docs. The JSON specification is available at `/openapi.json`. `/health` checks process liveness and `/ready` checks PostgreSQL and Redis.
 
-The worker runs in the API process, consuming BullMQ jobs asynchronously. A periodic database sweep requeues unassigned READY orders and recovers interrupted processing. PostgreSQL row locks serialize order changes. Pending offers reserve capacity under a database constraint. Acceptance converts the reservation to an active delivery. The database clock enforces the thirty second deadline independently of worker execution. Current locations expire in Redis after sixty seconds.
+The host database ports are **55432 for PostgreSQL** and **56379 for Redis**, chosen to avoid other local installations. Container-to-container connections use their normal internal ports.
 
-Current limitations include deterministic support responses without an AI provider, incomplete OpenAPI request schemas, no account registration, no admin provisioning, no geographic cleanup, no route compatibility checks for batching, no surge policy, and no completed automated test suite. Capacity two is supported, but route optimization is pending. Order totals currently come from the request rather than a menu service. Cancellation does not issue refunds. The simulator sends stationary locations and completes pickups immediately. Production deployment and public repository verification remain pending.
+For a complete container deployment, run `docker compose --profile app up --build -d`. Configure your own JWT secret before exposing that deployment. Docker Compose includes a clearly identified demo-only default. The API image is also suitable for hosting with managed PostgreSQL and Redis. Use HTTPS and allow persistent SSE responses at the reverse proxy.
+
+The default process includes an asynchronous background worker. Dispatch never runs inside an order HTTP handler. To run a separate worker, set `RUN_WORKER=false` on the API and run `npm run worker` with the same database, Redis and secrets. Automatic SQL migrations run before startup and use a database advisory lock.
+
+## Authentication and evaluation
+
+`POST /api/auth/register` accepts `email`, `password` of 10–128 characters, and `role` of `customer`, `restaurant` or `rider`. An optional `location` supplies restaurant pickup coordinates. Passwords are salted with scrypt. `POST /api/auth/login` accepts email and password and returns a signed JWT with a 24-hour lifetime.
+
+Send `Authorization: Bearer <token>` on authenticated requests. Ownership is checked as well as role. Admin self-registration is disabled. Set `ADMIN_PASSWORD` in your local environment, then run `npm run admin -- ops@example.com` and log in normally.
+
+Set `ENABLE_EVAL_ENDPOINTS=true` for evaluation. `POST /api/eval/actors` accepts the exact actor-generation contract from the brief, including `near` and `rider_capacity`. Its response has `riders`, `restaurants` and `customers`, each containing IDs and valid tokens. Riders also include capacity. Coordinates are seeded near the requested point and riders start online. This endpoint creates real database actors and exposes no admin tokens.
+
+## Order and payment flow
+
+Create an order with `POST /api/orders`, a customer JWT and an `Idempotency-Key` header.
+
+```json
+{
+  "restaurant_id": "<restaurant id>",
+  "total": 50000,
+  "delivery_address": { "lat": 12.975, "lng": 77.597 }
+}
+```
+
+Amounts use integer minor currency units throughout the API and webhook. In this mock checkout, the request supplies the agreed total. A real menu and checkout service would calculate it. All order responses include `id`, `status` and `total`. Reusing the same customer/key and canonical payload returns the existing order. Reusing the key with a different payload returns 409.
+
+Send the provider event to `POST /api/payments/webhook` with the exact body shape from the brief and `X-Signature` header. Sign the exact raw body with HMAC-SHA256 over `<t>.<raw body>`. The timestamp tolerance is 300 seconds. Evaluation uses `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test`. Invalid signatures return 401. Duplicate event IDs, repeated successful payment attempts and amount mismatches return 409 without further mutation. Event storage and the paid flag commit atomically.
+
+The restaurant then sends `{ "status": "ACCEPTED" }`, followed by `{ "status": "READY" }`, to `POST /api/orders/:id/status`. ACCEPTED requires verified payment. Assigned riders perform PICKED_UP and DELIVERED transitions. Legal transitions are strictly enforced.
+
+A customer can cancel PLACED orders. The owning restaurant can cancel PLACED or ACCEPTED orders. Admins can also cancel READY orders. PICKED_UP and DELIVERED cannot be cancelled. Cancellation releases pending reservations and any active slot. A paid cancellation records `REFUND_PENDING` for operations. The mock payment scope does not issue actual refunds.
+
+## Dispatch, surge and batching
+
+READY and a durable outbox event commit together. An outbox publisher enqueues a BullMQ job and marks the event published only after enqueueing and notifying tracking. A one-second reconciliation sweep recovers missing jobs and expired offers. Jobs are safe to retry across multiple worker processes.
+
+The worker searches Redis GEO in ascending distance from the restaurant. It starts within 2 km, expands to 5 km after 20 seconds, and to 10 km after 60 seconds. High demand expands the radius earlier. The final rider decision happens inside a PostgreSQL transaction. It locks the order and candidate rider and reserves a slot before inserting an offer. Constraints enforce nonnegative counters, capacity limits, one pending offer and one accepted offer per order. Busy rider rows are skipped and revisited by reconciliation.
+
+Offers last 30 seconds. Riders retrieve them through `GET /api/riders/:id/offers` and accept using `POST /api/riders/:id/offers/:offerId/accept`. The database deadline is checked after locking and again in the final conditional update. Late acceptance returns `OFFER_EXPIRED`, even if the delayed expiry job has not run. Repeated acceptance of an already accepted active offer returns the existing assignment. Rejecting an offer uses the corresponding `/reject` endpoint. A rider may be retried after a 60-second offer cooldown.
+
+The route-aware batching bonus supports up to two orders and always respects the rider's configured capacity. Pickup locations must be within 0.5 km. The planner enumerates valid pickup-before-delivery sequences and allows at most 2 km additional distance to either customer compared with an individual route. New batches are formed before pickup. Acceptance revalidates the route against current rider location and the other order's state. `GET /api/riders/:id/assignments` returns active orders and the suggested stop sequence.
+
+Surge compares waiting READY orders with fresh available rider slots within 3 km. HIGH and CRITICAL demand accelerate radius expansion. Older waiting orders are enqueued first during reconciliation. Offers include the surge snapshot. Admins can inspect `/api/admin/zones?lat=...&lng=...`. Pricing remains fixed after checkout.
+
+## Location, tracking and ETA
+
+Riders POST `{lat,lng}` to `/api/riders/:id/location` every five seconds. Atomic Redis scripts update GEO coordinates, a last-seen sorted set and the current location with a 60-second TTL. Stale positions are rejected during discovery and acceptance. Cleanup atomically removes old GEO members without racing a new ping. Latitude is limited to ±85 degrees to fit the Redis GEO coordinate range.
+
+Customers subscribe with a bearer header to `GET /api/orders/:id/track`. Use fetch streaming or `curl -N -H 'Authorization: Bearer <token>' <base>/api/orders/<id>/track`. Native EventSource cannot attach a bearer header.
+
+The SSE stream begins with a snapshot and then sends `event: update` with JSON containing order status, rider location, `eta_minutes`, delay classification and `as_of`. Redis Pub/Sub distributes changes across API processes. A 15-second heartbeat and refresh repair missed notifications and detect stale GPS. A reconnect gets a fresh current snapshot. Event IDs identify messages and do not provide a durable replay log. Slow clients are disconnected after their output buffer exceeds 64 KiB. Streams close when the JWT expires.
+
+ETA follows the planned sequence, including earlier batched stops, with Haversine distance, a 1.25 road-distance factor, 25 km/h estimated speed and three minutes for each preceding pickup. It is explicitly a distance estimate, without traffic or road-network data. Missing or stale GPS produces a null live ETA. Delivered orders show zero and no live rider coordinates.
+
+## AI support and operations
+
+`POST /api/support/ask` accepts `{order_id,question}` and verifies customer ownership. Set `OPENAI_API_KEY` in `.env` and optionally `OPENAI_MODEL` to enable the Responses API integration. The provider endpoint is fixed to OpenAI and API requests are bounded by timeouts.
+
+The model requests allowed tools for status, ETA, delay and order history. Each tool validates the order ID and authorization independently. Actual results are returned as `function_call_output` to the provider. The customer answer is rendered from verified backend facts, so generated prose cannot invent status, arrival times or traffic explanations. The response reports `mode=ai_tools` after a successful provider tool exchange and lists tools actually executed.
+
+With a missing key or a failed/invalid provider response, the same authorized tools produce an explicitly labeled `mode=tool_fallback` answer. The fallback reason is visible. No live model call can be verified without a configured API key. Integration tests exercise the provider protocol using controlled model responses, including malicious tool arguments and invented prose.
+
+Delay classifications use payment state, dispatch state, location freshness and preparation/pickup/travel timestamps. Admins inspect `/api/admin/delays` and `/api/admin/stats`. The system reports evidence-supported categories and never guesses traffic or a vehicle breakdown.
+
+## Tests and simulator
+
+```sh
+npm run build
+npm test
+npm run simulate -- --riders 100 --orders 300 --duration 120
+npm run audit
+```
+
+Integration tests use real PostgreSQL and Redis, a newly created isolated PostgreSQL schema and Redis logical database 15. Do not use Redis DB 15 for application data. Tests default to the project ports and allow `TEST_DATABASE_URL` and `TEST_REDIS_URL` overrides. The database user needs permission to create its temporary schema. Tests clean up their own schema and Redis database.
+
+The simulator defaults to 200 orders and 100 moving riders. It signs payments, transitions restaurant states, accepts offers, sends GPS every five seconds and follows actual route stops. `--speedup 30` accelerates travel by 30×, while `--speedup 1` uses the estimated real travel speed. Results are written to the ignored `simulation-report.json`. A direct SQL audit independently verifies counters and assignment uniqueness. `docs/testing.md` records measured results and limitations.
+
+Rate limiting uses atomic Redis counters per actor and endpoint category, with separate limits for location and AI requests. A rejected request uses the same error envelope and a Retry-After header. Logs redact authorization and signature headers. `RATE_LIMIT_MULTIPLIER` is available for explicitly configured environments.
+
+See `docs/walkthrough.md` for the architecture explanation and demonstration sequence. The repository includes a Docker image and GitHub Actions workflow. Public hosting and the final Git push are left to the repository owner as requested.
