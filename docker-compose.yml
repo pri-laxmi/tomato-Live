@@ -31,8 +31,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-demo-only-replace-with-random-secret-32chars}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-whsec_aiopen_r2_test}
       ENABLE_EVAL_ENDPOINTS: ${ENABLE_EVAL_ENDPOINTS:-true}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     ports: ["3000:3000"]
     depends_on:
       postgres: { condition: service_healthy }

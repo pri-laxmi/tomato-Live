@@ -113,11 +113,11 @@ ETA uses the actual suggested stop sequence, approximate road distance, estimate
 
 Open `src/support.ts`.
 
-The AI receives a short list of read-only tools. It selects a tool and supplies an order ID. The backend validates that ID against the order already authorized for the customer, reads the data and sends the real result back to the provider as a function-call output.
+The AI receives a short list of read-only tools. It selects a tool and supplies an order ID. The backend validates that ID against the order already authorized for the customer, reads the data and sends the real result back to the provider as a Gemini functionResponse part.
 
 The final customer answer is assembled from verified data. This is a deliberate reliability decision. The model helps interpret the question and select tools, while order status and ETA are factual backend values. A malicious model request for another customer's order is rejected. A generated claim such as DELIVERED cannot overwrite PLACED.
 
-Without an API key, the same tools provide a labeled fallback. The project has provider-protocol tests with simulated model responses. A real OpenAI call requires a separately configured key and has not been represented as tested without one.
+Without an API key, the same tools provide a labeled fallback. The project has provider-protocol tests with simulated model responses. A real Gemini call requires a separately configured key and has not been represented as tested without one.
 
 Delay reasons come from evidence. An ACCEPTED order older than its preparation allowance is a restaurant delay. A READY order without a rider is waiting for rider availability. Missing fresh GPS is a rider-offline signal. The code does not infer traffic, accidents or breakdowns.
 
@@ -134,4 +134,4 @@ Delay reasons come from evidence. An ACCEPTED order older than its preparation a
 
 Consult `docs/testing.md` for measured results. Explain the distinction between accelerated simulator travel, assignment waiting time and actual production delivery performance. Public hosting, a real AI key and the final GitHub push are configuration/submission steps outside the local verification evidence.
 
-Implementation references include the official [OpenAI function calling guide](https://developers.openai.com/api/docs/guides/function-calling), [PostgreSQL locking documentation](https://www.postgresql.org/docs/current/explicit-locking.html) and [BullMQ connections guide](https://docs.bullmq.io/guide/connections).
+Implementation references include the official [Gemini function calling guide](https://aistudio.google.com/docs/function-calling), [PostgreSQL locking documentation](https://www.postgresql.org/docs/current/explicit-locking.html) and [BullMQ connections guide](https://docs.bullmq.io/guide/connections).

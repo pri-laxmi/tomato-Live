@@ -142,6 +142,8 @@ export function routeSchema(
         order_id: { type: "string" },
         status: { type: "string" },
         mode: { type: "string", enum: ["ai_tools", "tool_fallback"] },
+        provider: { type: "string", enum: ["gemini"] },
+        model: { type: "string", example: "gemini-3.5-flash-lite" },
         tools_used: { type: "array", items: { type: "string" } },
         eta_minutes: { type: "number", nullable: true },
         delay_reason: { type: "string" },

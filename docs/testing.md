@@ -6,7 +6,7 @@ Verification was performed locally on 24 December 2026 with Node.js 22, PostgreS
 
 `npm run build` passes. The production multi-stage Docker image builds successfully and starts with healthy PostgreSQL and Redis dependencies. The service exposes `/docs`, `/openapi.json`, `/health` and `/ready`.
 
-The final `npm test` run passed **23 tests**, with no failures, skips or cancellations, in approximately 16.1 seconds. Tests use real database connections and isolated state.
+The final `npm test` run passed **34 tests**, with no failures, skips or cancellations, in approximately 8.5 seconds. Tests use real database connections and isolated state.
 
 Coverage includes the following independent behaviors.
 
@@ -30,7 +30,7 @@ Coverage includes the following independent behaviors.
 - Actual background queue consumption after a READY outbox event.
 - SSE initial state, live location and ETA updates, and rejection of an unrelated customer.
 
-One intermediate test process timed out while Docker build/deployment work was in progress. A clean rerun after the services started passed all 23 tests. The evidence above refers to that completed run.
+The suite now includes 25 backend integration tests and nine Gemini adapter tests. Adapter tests verify the fixed native endpoint, header-only credentials, call IDs, opaque signature preservation, complete tool-result exchange, malformed responses, blocked/truncated responses, unauthorized tools and sanitized quota/authentication/timeout failures. All provider responses in these tests are controlled fixtures. Tests deliberately clear inherited Gemini credentials and never spend a real API quota.
 
 ## Final production-container simulation
 
@@ -60,7 +60,9 @@ A prior development-server simulation also delivered 300 orders. After both runs
 
 ## Boundaries of the evidence
 
-A real AI provider call was not made because no real OpenAI API key was supplied. Tests emulate the provider's function-call responses and verify the request/result exchange against real order data. The configured fallback is visible in API responses.
+A real AI provider call was not made because no real Gemini API key was supplied. Tests emulate the provider's function-call responses and verify the request/result exchange against real order data. The configured fallback is visible in API responses.
+
+After switching providers, the production Docker API was rebuilt and smoke-tested with a synthetic order. `/ready` returned 200 and support returned `provider=gemini`, `model=gemini-3.5-flash-lite`, `mode=tool_fallback` and `fallback_reason=AI_NOT_CONFIGURED`. This confirms the deployed local adapter and its missing-key behavior, without claiming a live Google API call. The key belongs in `GEMINI_API_KEY` inside the ignored `.env` file. Environment variants are ignored by Git and excluded from the Docker build context.
 
 The ETA is a geographic approximation. No traffic feed, road-routing service, real payment settlement or actual refund execution is integrated. Payment success and replay protection use the specified mock webhook contract.
 

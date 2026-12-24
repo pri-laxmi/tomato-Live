@@ -9,8 +9,11 @@ const env = z
     PAYMENT_WEBHOOK_SECRET: z.string().min(16),
     ENABLE_EVAL_ENDPOINTS: z.enum(["true", "false"]).default("false"),
     PORT: z.coerce.number().int().default(3000),
-    OPENAI_API_KEY: z.string().optional(),
-    OPENAI_MODEL: z.string().default("gpt-4.1-mini"),
+    GEMINI_API_KEY: z.string().trim().optional(),
+    GEMINI_MODEL: z
+      .string()
+      .regex(/^[a-zA-Z0-9._-]+$/)
+      .default("gemini-3.5-flash-lite"),
     RUN_WORKER: z.enum(["true", "false"]).default("true"),
     RATE_LIMIT_MULTIPLIER: z.coerce.number().positive().default(1),
     LOG_LEVEL: z.string().default("info"),

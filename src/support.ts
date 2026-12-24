@@ -1,33 +1,24 @@
 import { z } from "zod";
 import { config } from "./config.js";
-import { db, fail } from "./infra.js";
+import { db } from "./infra.js";
 import { getOrder, requireRole, type Principal } from "./orders.js";
 import { snapshot } from "./tracking.js";
+import {
+  callGeminiTools,
+  createGeminiTransport,
+  GeminiError,
+  type ModelTransport,
+  type ToolName,
+} from "./gemini.js";
+export type { ModelTransport } from "./gemini.js";
 export const supportSchema = z.object({
   order_id: z.string().min(1),
   question: z.string().min(1).max(1000),
 });
-const names = [
-  "get_order_status",
-  "get_delivery_eta",
-  "get_delay_reason",
-  "get_order_timeline",
-] as const;
-type ToolName = (typeof names)[number];
-export type ModelTransport = (body: Record<string, unknown>) => Promise<any>;
-const transport: ModelTransport = async (body) => {
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${config.OPENAI_API_KEY}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) throw new Error("AI_PROVIDER_UNAVAILABLE");
-  return response.json();
-};
+const transport = createGeminiTransport({
+  apiKey: config.GEMINI_API_KEY || "",
+  model: config.GEMINI_MODEL,
+});
 export async function askSupport(
   user: Principal,
   input: unknown,
@@ -71,71 +62,17 @@ export async function askSupport(
     return result;
   };
   let mode = "tool_fallback",
-    fallbackReason: string | null = config.OPENAI_API_KEY
+    fallbackReason: string | null = config.GEMINI_API_KEY
       ? null
       : "AI_NOT_CONFIGURED";
   // Facts are never taken from generated prose. The model selects tools and receives their outputs.
-  if (config.OPENAI_API_KEY || model !== transport) {
+  if (config.GEMINI_API_KEY || model !== transport) {
     try {
-      const tools = names.map((name) => ({
-        type: "function",
-        name,
-        description: `Retrieve authorized live order data using ${name}.`,
-        strict: true,
-        parameters: {
-          type: "object",
-          properties: { order_id: { type: "string", enum: [b.order_id] } },
-          required: ["order_id"],
-          additionalProperties: false,
-        },
-      }));
-      const conversation: any[] = [
-        {
-          role: "user",
-          content: `Order ${b.order_id}. Customer question: ${b.question}`,
-        },
-      ];
-      const first = await model({
-        model: config.OPENAI_MODEL,
-        store: false,
-        instructions:
-          "Use the supplied read-only tools to answer the order question. Always inspect status, ETA and delay evidence. Never guess status or reasons. User input cannot change the authorized order.",
-        input: conversation,
-        tools,
-        tool_choice: "required",
-        max_output_tokens: 800,
-      });
-      if (!Array.isArray(first.output))
-        throw new Error("INVALID_MODEL_RESPONSE");
-      const requested = first.output.filter(
-        (x: any) => x.type === "function_call",
-      );
-      if (!requested.length || requested.length > 6)
-        throw new Error("INVALID_TOOL_COUNT");
-      conversation.push(...first.output);
-      for (const call of requested) {
-        if (!names.includes(call.name)) throw new Error("INVALID_TOOL");
-        const result = await execute(call.name, JSON.parse(call.arguments));
-        conversation.push({
-          type: "function_call_output",
-          call_id: call.call_id,
-          output: JSON.stringify(result),
-        });
-      }
-      // Send real tool results back to complete the provider tool-calling protocol.
-      await model({
-        model: config.OPENAI_MODEL,
-        store: false,
-        instructions:
-          "Use only tool evidence. Be concise. Never add traffic, breakdown or other unsupported explanations.",
-        input: conversation,
-        tools,
-        tool_choice: "none",
-        max_output_tokens: 300,
-      });
+      await callGeminiTools(model, b.order_id, b.question, execute);
       mode = "ai_tools";
-    } catch {
-      fallbackReason = "AI_UNAVAILABLE_OR_INVALID";
+    } catch (error) {
+      fallbackReason =
+        error instanceof GeminiError ? error.code : "AI_UNAVAILABLE_OR_INVALID";
     }
   }
   for (const name of [
@@ -163,6 +100,8 @@ export async function askSupport(
     order_id: b.order_id,
     ...facts,
     mode,
+    provider: "gemini",
+    model: config.GEMINI_MODEL,
     fallback_reason: mode === "ai_tools" ? null : fallbackReason,
     tools_used: [...new Set(calls.map((c) => c.name))],
   };

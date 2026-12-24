@@ -10,6 +10,9 @@ process.env.ENABLE_EVAL_ENDPOINTS = "true";
 process.env.LOG_LEVEL = "silent";
 process.env.RUN_WORKER = "false";
 process.env.RATE_LIMIT_MULTIPLIER = "1";
+// Tests never consume a real provider key inherited from the environment.
+process.env.GEMINI_API_KEY = "";
+process.env.GEMINI_MODEL = "gemini-3.5-flash-lite";
 const schema = `test_${randomUUID().replaceAll("-", "")}`;
 const base =
   process.env.TEST_DATABASE_URL ||
@@ -30,6 +33,7 @@ const { dispatchOrder, acceptOffer, startWorkers, publishOutbox, surgeAt } =
   await import("../src/dispatch.js");
 const { ping, cleanupLocations, location } = await import("../src/geo.js");
 const { askSupport } = await import("../src/support.js");
+const { GeminiError } = await import("../src/gemini.js");
 const { batchCompatible, planRoute } = await import("../src/routing.js");
 let app: Awaited<ReturnType<typeof buildApp>>;
 const near = { lat: 12.9716, lng: 77.5946 };
@@ -43,24 +47,36 @@ before(async () => {
       modelCalls.push(body);
       if (modelCalls.length % 2 === 0)
         return {
-          output: [
+          candidates: [
             {
-              type: "message",
-              content: [
-                { type: "output_text", text: "Invented DELIVERED in 1 minute" },
-              ],
+              finishReason: "STOP",
+              content: {
+                role: "model",
+                parts: [{ text: "Invented DELIVERED in 1 minute" }],
+              },
             },
           ],
         };
-      const orderId = JSON.parse(JSON.stringify(body.tools))[0].parameters
-        .properties.order_id.enum[0];
+      const orderId = JSON.parse(JSON.stringify(body.tools))[0]
+        .functionDeclarations[0].parametersJsonSchema.properties.order_id
+        .enum[0];
       return {
-        output: [
+        candidates: [
           {
-            type: "function_call",
-            name: "get_order_status",
-            arguments: JSON.stringify({ order_id: orderId }),
-            call_id: "call1",
+            finishReason: "STOP",
+            content: {
+              role: "model",
+              parts: [
+                {
+                  functionCall: {
+                    name: "get_order_status",
+                    args: { order_id: orderId },
+                    id: "call1",
+                  },
+                  thoughtSignature: "opaque-test-signature",
+                },
+              ],
+            },
           },
         ],
       };
@@ -588,8 +604,20 @@ test("AI executes authorized tools, returns their outputs to provider and ignore
   assert.ok(!b.answer.includes("DELIVERED"));
   assert.equal(modelCalls.length, 2);
   assert.ok(
-    modelCalls[1].input.some((i: any) => i.type === "function_call_output"),
+    modelCalls[1].contents.some((i: any) =>
+      i.parts.some(
+        (p: any) =>
+          p.functionResponse?.name === "get_order_status" &&
+          p.functionResponse.response.result.status === "PLACED",
+      ),
+    ),
   );
+  assert.equal(
+    modelCalls[1].contents[1].parts[0].thoughtSignature,
+    "opaque-test-signature",
+  );
+  assert.equal(b.provider, "gemini");
+  assert.equal(b.model, "gemini-3.5-flash-lite");
 });
 test("AI cannot call tools on another customer order and falls back to real facts", async () => {
   const a = await actors();
@@ -599,18 +627,55 @@ test("AI cannot call tools on another customer order and falls back to real fact
     { sub: a.customers[0].id, role: "customer" },
     { order_id: o.id, question: "why late?" },
     async () => ({
-      output: [
+      candidates: [
         {
-          type: "function_call",
-          name: "get_order_status",
-          arguments: JSON.stringify({ order_id: other.id }),
-          call_id: "bad",
+          finishReason: "STOP",
+          content: {
+            role: "model",
+            parts: [
+              {
+                functionCall: {
+                  name: "get_order_status",
+                  args: { order_id: other.id },
+                },
+              },
+            ],
+          },
         },
       ],
     }),
   );
   assert.equal(response.mode, "tool_fallback");
   assert.equal(response.status, "PLACED");
+});
+test("missing Gemini key produces an explicitly labeled grounded fallback", async () => {
+  const a = await actors();
+  const o = await place(a);
+  const response = await askSupport(
+    { sub: a.customers[0].id, role: "customer" },
+    { order_id: o.id, question: "Where is my order?" },
+  );
+  assert.equal(response.mode, "tool_fallback");
+  assert.equal(response.fallback_reason, "AI_NOT_CONFIGURED");
+  assert.equal(response.status, "PLACED");
+  assert.equal(response.provider, "gemini");
+  assert.ok(response.tools_used.includes("get_order_status"));
+});
+test("Gemini quota failures preserve real order facts with a safe fallback reason", async () => {
+  const a = await actors();
+  const o = await place(a);
+  const response = await askSupport(
+    { sub: a.customers[0].id, role: "customer" },
+    { order_id: o.id, question: "Why is it late?" },
+    async () => {
+      throw new GeminiError("AI_RATE_LIMITED");
+    },
+  );
+  assert.equal(response.mode, "tool_fallback");
+  assert.equal(response.fallback_reason, "AI_RATE_LIMITED");
+  assert.equal(response.status, "PLACED");
+  assert.equal(response.delay_reason, "PAYMENT_PENDING");
+  assert.ok(response.tools_used.includes("get_delay_reason"));
 });
 test("background worker consumes durable READY events and assigns without HTTP dispatch", async () => {
   const a = await actors();
