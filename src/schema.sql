@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS actors(id text PRIMARY KEY, role text NOT NULL, capacity int NOT NULL DEFAULT 2, active int NOT NULL DEFAULT 0, reserved int NOT NULL DEFAULT 0, lat double precision NOT NULL, lng double precision NOT NULL, CHECK(active>=0 AND reserved>=0 AND active+reserved<=capacity));
+CREATE TABLE IF NOT EXISTS orders(id text PRIMARY KEY, customer_id text REFERENCES actors(id), restaurant_id text REFERENCES actors(id), status text NOT NULL DEFAULT 'PLACED', total int NOT NULL CHECK(total>0), paid boolean NOT NULL DEFAULT false, lat double precision NOT NULL, lng double precision NOT NULL, rider_id text REFERENCES actors(id), created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), idem text NOT NULL, fingerprint text NOT NULL, UNIQUE(customer_id,idem));
+CREATE TABLE IF NOT EXISTS offers(id text PRIMARY KEY, order_id text REFERENCES orders(id), rider_id text REFERENCES actors(id), status text DEFAULT 'PENDING', expires_at timestamptz DEFAULT now()+interval '30 seconds');
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending ON offers(order_id) WHERE status='PENDING';
+CREATE TABLE IF NOT EXISTS payments(id text PRIMARY KEY, order_id text UNIQUE REFERENCES orders(id));
+CREATE TABLE IF NOT EXISTS history(id bigserial PRIMARY KEY, order_id text REFERENCES orders(id), status text, at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS outbox(id bigserial PRIMARY KEY, order_id text REFERENCES orders(id), published boolean DEFAULT false);
