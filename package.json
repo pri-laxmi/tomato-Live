@@ -4,11 +4,16 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --import tsx --test --test-concurrency=1 --test-timeout=120000 tests/backend.test.ts",
     "dev": "tsx --env-file=.env src/server.ts",
     "build": "tsc && node -e \"require('node:fs').copyFileSync('src/schema.sql','dist/schema.sql')\"",
     "start": "node --env-file=.env dist/server.js",
-    "simulate": "tsx --env-file=.env src/simulator.ts"
+    "simulate": "tsx --env-file=.env src/simulator.ts",
+    "format": "prettier --write src tests",
+    "worker": "tsx --env-file=.env src/worker.ts",
+    "admin": "tsx --env-file=.env src/admin.ts",
+    "typecheck": "tsc --noEmit",
+    "audit": "tsx --env-file=.env src/audit.ts"
   },
   "repository": {
     "type": "git",
@@ -32,8 +37,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.0.0",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },
