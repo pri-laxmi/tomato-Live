@@ -6,3 +6,5 @@ dist/
 coverage/
 simulation-report*.json
 test-output*.txt
+test-results/
+playwright-report/

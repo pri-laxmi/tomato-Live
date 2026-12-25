@@ -222,6 +222,103 @@ test("JWT authentication, validation and ownership share one error format", asyn
   });
   assert.equal(r.statusCode, 403);
 });
+test("frontend assets and feature flags are public without exposing provider secrets", async () => {
+  for (const path of [
+    "/",
+    "/assets/app.js",
+    "/assets/client.js",
+    "/assets/styles.css",
+    "/favicon.svg",
+  ]) {
+    const r = await call("GET", path);
+    assert.equal(r.statusCode, 200, r.body.slice(0, 100));
+    assert.ok(!r.body.includes("whsec_aiopen_r2_test"));
+  }
+  const home = await call("GET", "/");
+  assert.ok(
+    home.headers["content-security-policy"]?.includes("script-src 'self'"),
+  );
+  const config = await call("GET", "/api/ui/config");
+  assert.deepEqual(config.json(), { demo_enabled: true, currency: "INR" });
+  const blocked = await call("GET", "/assets/../../.env");
+  assert.notEqual(blocked.statusCode, 200);
+});
+test("order lists are scoped to customer, restaurant and assigned rider roles", async () => {
+  const a = await actors();
+  const own = await place(a);
+  await place(a, 1);
+  const customer = await call("GET", "/api/orders", a.customers[0].token);
+  assert.equal(customer.json().orders.length, 1);
+  assert.equal(customer.json().orders[0].id, own.id);
+  const restaurant = await call("GET", "/api/orders", a.restaurants[0].token);
+  assert.equal(restaurant.json().orders.length, 2);
+  const rider = await call("GET", "/api/orders", a.riders[0].token);
+  assert.deepEqual(rider.json().orders, []);
+  const profile = await call("GET", "/api/auth/me", a.restaurants[0].token);
+  assert.equal(profile.json().role, "restaurant");
+  assert.equal(typeof profile.json().lat, "number");
+  assert.ok(!profile.json().password_hash);
+});
+test("demo payment helper signs server-side and checks ownership, role and feature flag", async () => {
+  const a = await actors();
+  const o = await place(a);
+  assert.equal(
+    (
+      await call(
+        "POST",
+        `/api/eval/orders/${o.id}/pay`,
+        a.customers[1].token,
+        {},
+      )
+    ).statusCode,
+    403,
+  );
+  assert.equal(
+    (await call("POST", `/api/eval/orders/${o.id}/pay`, a.riders[0].token, {}))
+      .statusCode,
+    403,
+  );
+  const config = (await import("../src/config.js")).config;
+  config.evalEnabled = false;
+  try {
+    assert.equal(
+      (
+        await call(
+          "POST",
+          `/api/eval/orders/${o.id}/pay`,
+          a.customers[0].token,
+          {},
+        )
+      ).statusCode,
+      404,
+    );
+  } finally {
+    config.evalEnabled = true;
+  }
+  const r = await call(
+    "POST",
+    `/api/eval/orders/${o.id}/pay`,
+    a.customers[0].token,
+    {},
+  );
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(
+    (await db.query("SELECT paid FROM orders WHERE id=$1", [o.id])).rows[0]
+      .paid,
+    true,
+  );
+  assert.equal(
+    (
+      await call(
+        "POST",
+        `/api/eval/orders/${o.id}/pay`,
+        a.customers[0].token,
+        {},
+      )
+    ).json().already_paid,
+    true,
+  );
+});
 test("registration hashes passwords, rejects admin self-registration and logs in", async () => {
   const b = {
     email: "test@example.com",

@@ -4,17 +4,18 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test --test-concurrency=1 --test-timeout=120000 tests/backend.test.ts tests/gemini.test.ts",
+    "test": "node --import tsx --test --test-concurrency=1 --test-timeout=120000 tests/backend.test.ts tests/gemini.test.ts tests/client.test.ts",
     "dev": "tsx --env-file=.env src/server.ts",
     "build": "tsc && node -e \"require('node:fs').copyFileSync('src/schema.sql','dist/schema.sql')\"",
     "start": "node --env-file=.env dist/server.js",
     "simulate": "tsx --env-file=.env src/simulator.ts",
-    "format": "prettier --write src tests",
+    "format": "prettier --write src tests public playwright.config.ts",
     "worker": "tsx --env-file=.env src/worker.ts",
     "admin": "tsx --env-file=.env src/admin.ts",
     "typecheck": "tsc --noEmit",
     "audit": "tsx --env-file=.env src/audit.ts",
-    "test:adapter": "node --import tsx --test tests/gemini.test.ts"
+    "test:adapter": "node --import tsx --test tests/gemini.test.ts",
+    "test:ui": "playwright test"
   },
   "repository": {
     "type": "git",
@@ -39,6 +40,7 @@
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.0.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "prettier": "^3.10.3",

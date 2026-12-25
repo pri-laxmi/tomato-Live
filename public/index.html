@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8f7f3" />
+    <title>Tomato Live · Delivery workspace</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to workspace</a>
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Tomato Live home"
+        ><img src="/favicon.svg" width="38" height="38" alt="" /><span
+          >tomato<span class="brand-live">live</span></span
+        ></a
+      >
+      <div class="sidebar-caption">DELIVERY WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a href="#overview" class="nav-link active" data-nav="overview"
+          ><span class="nav-icon">◫</span> Overview <span class="nav-dot"></span
+        ></a>
+        <a href="#orders" class="nav-link" data-nav="orders"
+          ><span class="nav-icon">▤</span> Orders
+          <span id="nav-count" class="nav-count">0</span></a
+        >
+        <a href="#fleet" class="nav-link" data-nav="fleet"
+          ><span class="nav-icon">↗</span> Rider fleet</a
+        >
+        <a href="#support" class="nav-link" data-nav="support"
+          ><span class="nav-icon">✧</span> AI support</a
+        >
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="workspace-note">
+          <span class="tiny-dot"></span><strong>A real delivery flow.</strong>
+          <p>
+            Create a demo workspace to follow an order from kitchen to doorstep.
+          </p>
+          <button id="setup-button" class="button primary compact">
+            Create demo workspace <span>↗</span>
+          </button>
+        </div>
+        <a class="docs-link" href="/docs" target="_blank" rel="noopener"
+          >API documentation <span>↗</span></a
+        >
+        <button id="disconnect-button" class="text-button" hidden>
+          Clear browser session
+        </button>
+        <div class="sidebar-foot">
+          Built for the last mile.<span>Tomato Live · 2026</span>
+        </div>
+      </div>
+    </aside>
+
+    <main id="main">
+      <header class="topbar">
+        <div class="breadcrumb">
+          Workspace <span>/</span> <strong>Overview</strong>
+        </div>
+        <div class="topbar-actions">
+          <span id="health" class="connection"><i></i> Connecting</span
+          ><button id="mobile-setup-button" class="button primary compact">
+            Create demo</button
+          ><button id="login-button" class="button subtle compact">
+            Connect account
+          </button>
+          <div class="avatar" aria-label="Tomato Live">TL</div>
+        </div>
+      </header>
+      <div class="content" id="overview">
+        <section class="page-heading">
+          <div>
+            <div class="eyebrow">FROM KITCHEN TO DOORSTEP</div>
+            <h1>Your delivery, in motion<span>.</span></h1>
+            <p>A clear view of every order and every rider along the way.</p>
+          </div>
+          <button
+            id="new-order-button"
+            class="button primary"
+            aria-label="New order"
+          >
+            <span class="plus" aria-hidden="true">+</span> New order
+          </button>
+        </section>
+
+        <div id="notice" class="notice" role="status" hidden></div>
+        <section class="stats" aria-label="Workspace metrics">
+          <div class="stat">
+            <div class="stat-top">
+              <span>Total orders</span><span class="stat-symbol orange">▤</span>
+            </div>
+            <strong id="stat-total">0</strong><small>In this account</small>
+          </div>
+          <div class="stat">
+            <div class="stat-top">
+              <span>On the way</span><span class="stat-symbol blue">↗</span>
+            </div>
+            <strong id="stat-active">0</strong
+            ><small>Assigned or picked up</small>
+          </div>
+          <div class="stat">
+            <div class="stat-top">
+              <span>Delivered</span><span class="stat-symbol green">✓</span>
+            </div>
+            <strong id="stat-delivered">0</strong
+            ><small>Made it to the doorstep</small>
+          </div>
+          <div class="stat">
+            <div class="stat-top">
+              <span>Riders online</span
+              ><span class="stat-symbol purple">⌁</span>
+            </div>
+            <strong id="stat-riders">0</strong
+            ><small id="rider-stat-note">Demo riders in this browser</small>
+          </div>
+        </section>
+
+        <div class="workspace-columns">
+          <div class="main-column">
+            <section class="card map-card" aria-labelledby="map-heading">
+              <div class="card-heading">
+                <div>
+                  <h2 id="map-heading">Delivery area</h2>
+                  <p>
+                    Bengaluru demo area
+                    <span class="middle-dot">·</span> Schematic view
+                  </p>
+                </div>
+                <span id="stream-state" class="pill neutral"
+                  ><i></i> No order selected</span
+                >
+              </div>
+              <div class="map-wrap">
+                <svg
+                  id="delivery-map"
+                  viewBox="0 0 800 400"
+                  role="img"
+                  aria-label="Schematic map of restaurant, delivery destination and live rider positions"
+                >
+                  <defs>
+                    <pattern
+                      id="map-grid"
+                      width="100"
+                      height="80"
+                      patternUnits="userSpaceOnUse"
+                    >
+                      <rect
+                        x="7"
+                        y="7"
+                        width="86"
+                        height="66"
+                        rx="10"
+                        fill="#ebece5"
+                      />
+                      <path
+                        d="M0 0H100M0 0V80"
+                        stroke="#fffefa"
+                        stroke-width="8"
+                      />
+                    </pattern>
+                    <filter
+                      id="pin-shadow"
+                      x="-50%"
+                      y="-50%"
+                      width="200%"
+                      height="200%"
+                    >
+                      <feDropShadow
+                        dx="0"
+                        dy="3"
+                        stdDeviation="4"
+                        flood-opacity=".12"
+                      />
+                    </filter>
+                  </defs>
+                  <rect width="800" height="400" fill="#f2f2ec" />
+                  <rect width="800" height="400" fill="url(#map-grid)" />
+                  <path
+                    d="M-20 330 160 290 300 130 480 90 820 50"
+                    fill="none"
+                    stroke="#dddace"
+                    stroke-width="28"
+                  />
+                  <path
+                    d="M-20 330 160 290 300 130 480 90 820 50"
+                    fill="none"
+                    stroke="#fffef9"
+                    stroke-width="23"
+                  />
+                  <path
+                    d="m590-20-60 160 40 140 70 140"
+                    fill="none"
+                    stroke="#dddace"
+                    stroke-width="24"
+                  />
+                  <path
+                    d="m590-20-60 160 40 140 70 140"
+                    fill="none"
+                    stroke="#fffef9"
+                    stroke-width="19"
+                  />
+                  <path
+                    d="M15 50q100-80 180-20v100q-120 70-180-5Z"
+                    fill="#dce7d3"
+                  />
+                  <path d="M655 240q100-50 150 10v140H670Z" fill="#dee8d5" />
+                  <g fill="#b7cba9">
+                    <circle cx="60" cy="65" r="9" />
+                    <circle cx="95" cy="85" r="12" />
+                    <circle cx="130" cy="55" r="9" />
+                    <circle cx="720" cy="305" r="12" />
+                    <circle cx="760" cy="340" r="9" />
+                  </g>
+                  <g id="map-route"></g>
+                  <g id="map-markers"></g>
+                </svg>
+                <div id="map-empty" class="map-empty">
+                  <span class="map-empty-icon">↗</span
+                  ><strong>Every journey starts here.</strong
+                  ><span>Create a workspace and place your first order.</span>
+                </div>
+                <div class="map-legend">
+                  <span><i class="legend-restaurant"></i>Restaurant</span
+                  ><span><i class="legend-rider"></i>Rider</span
+                  ><span><i class="legend-drop"></i>Drop-off</span>
+                </div>
+                <div class="map-controls">
+                  <button id="zoom-in" aria-label="Zoom in">+</button
+                  ><button id="zoom-out" aria-label="Zoom out">−</button>
+                </div>
+              </div>
+              <div class="map-caption">
+                <span class="tiny-dot"></span
+                ><span id="map-caption"
+                  >Live positions will appear when riders are online.</span
+                ><span class="muted">Illustrative streets</span>
+              </div>
+            </section>
+
+            <section
+              class="card orders-card"
+              id="orders"
+              aria-labelledby="orders-heading"
+            >
+              <div class="card-heading">
+                <div>
+                  <h2 id="orders-heading">
+                    Recent orders
+                    <span id="order-count" class="count-badge">0</span>
+                  </h2>
+                  <p>Choose an order to follow its progress.</p>
+                </div>
+                <button id="refresh-button" class="button subtle compact">
+                  ↻ Refresh
+                </button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Order</th>
+                      <th>Status</th>
+                      <th>Total</th>
+                      <th>Rider</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="order-list"></tbody>
+                </table>
+              </div>
+              <div id="orders-empty" class="empty-state">
+                <span>▤</span><strong>No orders just yet</strong>
+                <p>Your orders will show up here as soon as you create one.</p>
+                <button id="empty-order-button" class="button subtle compact">
+                  Create your first order ↗
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div class="detail-column">
+            <section class="card role-card" aria-labelledby="role-heading">
+              <div class="role-heading">
+                <h2 id="role-heading">Your perspective</h2>
+                <span id="session-label" class="muted">Not connected</span>
+              </div>
+              <div class="role-tabs" role="group" aria-label="Act as">
+                <button
+                  data-role="customer"
+                  class="selected"
+                  aria-pressed="true"
+                >
+                  Customer</button
+                ><button data-role="restaurant" aria-pressed="false">
+                  Restaurant</button
+                ><button data-role="rider" aria-pressed="false">Rider</button>
+              </div>
+              <p id="role-description">
+                Place an order, follow your delivery and ask for an update.
+              </p>
+            </section>
+
+            <section
+              class="card progress-card"
+              aria-labelledby="progress-heading"
+            >
+              <div class="card-heading">
+                <div>
+                  <h2 id="progress-heading">Order progress</h2>
+                  <p id="selected-label">Select an order to get started</p>
+                </div>
+                <span id="selected-status" class="pill neutral">Waiting</span>
+              </div>
+              <div class="eta-card">
+                <div>
+                  <span>Estimated arrival</span
+                  ><strong id="eta-value">— <small>min</small></strong>
+                </div>
+                <span class="eta-icon">↗</span>
+              </div>
+              <p id="eta-note" class="eta-note">
+                An estimate appears after a rider is assigned.
+              </p>
+              <ol id="timeline" class="timeline"></ol>
+              <div id="order-actions" class="order-actions"></div>
+            </section>
+
+            <section
+              class="card support-card"
+              id="support"
+              aria-labelledby="support-heading"
+            >
+              <div class="support-heading">
+                <span class="sparkle">✧</span>
+                <div>
+                  <h2 id="support-heading">A little help, on demand</h2>
+                  <p>Answers grounded in your order.</p>
+                </div>
+              </div>
+              <div class="quick-questions">
+                <button data-question="Where is my order?">
+                  Where is my order? <span>↗</span></button
+                ><button data-question="Why is my order late?">
+                  Why is it late? <span>↗</span>
+                </button>
+              </div>
+              <form id="support-form">
+                <label class="sr-only" for="support-question"
+                  >Ask about your selected order</label
+                >
+                <div class="chat-input">
+                  <input
+                    id="support-question"
+                    maxlength="1000"
+                    placeholder="Ask about your order…"
+                    required
+                  /><button
+                    id="ask-button"
+                    type="submit"
+                    aria-label="Send question"
+                  >
+                    ↑
+                  </button>
+                </div>
+              </form>
+              <div
+                id="support-answer"
+                class="support-answer"
+                aria-live="polite"
+                hidden
+              ></div>
+              <p id="support-source" class="support-source">
+                ✧ Gemini support <span>·</span> Your order data stays the
+                source.
+              </p>
+            </section>
+          </div>
+        </div>
+
+        <section
+          class="card fleet-card"
+          id="fleet"
+          aria-labelledby="fleet-heading"
+        >
+          <div class="card-heading">
+            <div>
+              <h2 id="fleet-heading">Rider fleet</h2>
+              <p>Keep riders online and follow their deliveries.</p>
+            </div>
+            <label class="toggle-label"
+              ><input type="checkbox" id="movement-toggle" />
+              <span>Demo movement · 10×</span></label
+            >
+          </div>
+          <div id="rider-list" class="rider-grid"></div>
+          <div id="fleet-empty" class="fleet-empty">
+            Demo riders appear after you create a workspace. Location updates
+            run every five seconds while this page is open.
+          </div>
+        </section>
+        <footer class="page-footer">
+          <span
+            ><span class="tiny-dot"></span> Real orders. Real dispatch. One
+            workspace.</span
+          ><a href="/docs" target="_blank" rel="noopener">Explore the API ↗</a>
+        </footer>
+      </div>
+    </main>
+
+    <dialog id="order-dialog">
+      <form id="order-form">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">LET’S GET IT MOVING</span>
+            <h2>Create an order</h2>
+          </div>
+          <button
+            type="button"
+            data-close="order-dialog"
+            class="icon-button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <p class="muted">
+          A demo delivery with your own total and destination.
+        </p>
+        <label
+          >Restaurant ID<input
+            id="restaurant-id"
+            name="restaurant_id"
+            required
+            placeholder="Restaurant UUID"
+        /></label>
+        <div class="form-row">
+          <label
+            >Total in ₹<input
+              id="order-amount"
+              type="number"
+              min="1"
+              max="1000000"
+              step="0.01"
+              value="250"
+              required /></label
+          ><label
+            >Destination<select id="destination">
+              <option value="near">Nearby · about 1 km</option>
+              <option value="north">North · about 1.5 km</option>
+            </select></label
+          >
+        </div>
+        <p class="form-hint">
+          Payment is separate. In the demo, “Pay order” confirms a signed mock
+          payment.
+        </p>
+        <p id="order-error" class="form-error" role="alert" hidden></p>
+        <button id="submit-order" class="button primary full" type="submit">
+          Place order <span>↗</span>
+        </button>
+      </form>
+    </dialog>
+    <dialog id="login-dialog">
+      <form id="login-form">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">WELCOME BACK</span>
+            <h2>Connect your account</h2>
+          </div>
+          <button
+            type="button"
+            data-close="login-dialog"
+            class="icon-button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <p class="muted">
+          Use an account created through the API. Or create a demo workspace
+          from the sidebar.
+        </p>
+        <label
+          >Email<input
+            id="login-email"
+            type="email"
+            autocomplete="username"
+            required /></label
+        ><label
+          >Password<input
+            id="login-password"
+            type="password"
+            autocomplete="current-password"
+            required
+        /></label>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <button id="submit-login" class="button primary full" type="submit">
+          Connect account ↗
+        </button>
+      </form>
+    </dialog>
+    <noscript
+      >This workspace needs JavaScript. The API documentation is available at
+      <a href="/docs">/docs</a>.</noscript
+    >
+  </body>
+</html>

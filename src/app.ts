@@ -26,6 +26,7 @@ import { planRoute } from "./routing.js";
 import { TrackingHub, snapshot } from "./tracking.js";
 import { askSupport, type ModelTransport } from "./support.js";
 import { register, login } from "./auth.js";
+import { registerFrontend } from "./frontend.js";
 import {
   routeSchema,
   evalSchema,
@@ -141,6 +142,12 @@ export async function buildApp(
     const publicRoute =
       path.startsWith("/docs") ||
       [
+        "/",
+        "/favicon.svg",
+        "/assets/app.js",
+        "/assets/client.js",
+        "/assets/styles.css",
+        "/api/ui/config",
         "/health",
         "/ready",
         "/openapi.json",
@@ -156,7 +163,17 @@ export async function buildApp(
     }
     if (
       path.startsWith("/docs") ||
-      ["/health", "/ready", "/openapi.json"].includes(path)
+      [
+        "/",
+        "/favicon.svg",
+        "/assets/app.js",
+        "/assets/client.js",
+        "/assets/styles.css",
+        "/api/ui/config",
+        "/health",
+        "/ready",
+        "/openapi.json",
+      ].includes(path)
     )
       return;
     const category = path.includes("/support/")
@@ -258,10 +275,17 @@ export async function buildApp(
     z.object({ email: z.email(), password: z.string().min(1).max(128) }),
     true,
   );
-  route("GET", "/api/auth/me", "Authenticated identity", async (r: any) => ({
-    id: r.user.sub,
-    role: r.user.role,
-  }));
+  route("GET", "/api/auth/me", "Authenticated identity", async (r: any) => {
+    const actor = (
+      await db.query(
+        "SELECT id,role,capacity,lat,lng FROM actors WHERE id=$1",
+        [r.user.sub],
+      )
+    ).rows[0];
+    if (!actor) fail("UNAUTHORIZED", 401);
+    return actor;
+  });
+  await registerFrontend(app);
   route(
     "POST",
     "/api/eval/actors",

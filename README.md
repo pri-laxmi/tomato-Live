@@ -1,6 +1,6 @@
 # Tomato Live
 
-A food delivery backend with PostgreSQL transactions, Redis GEO, BullMQ dispatch, SSE tracking and grounded AI tool calling. The API is the deliverable. No frontend is required.
+A food delivery backend with PostgreSQL transactions, Redis GEO, BullMQ dispatch, SSE tracking and grounded AI tool calling. A lightweight delivery workspace is served from the same backend at `/`.
 
 ## Run locally
 
@@ -11,13 +11,33 @@ docker compose up -d
 npm run dev
 ```
 
-The API runs at http://localhost:3000 and Swagger UI at http://localhost:3000/docs. The JSON specification is available at `/openapi.json`. `/health` checks process liveness and `/ready` checks PostgreSQL and Redis.
+The frontend runs at http://localhost:3000 and Swagger UI at http://localhost:3000/docs. The JSON specification is available at `/openapi.json`. `/health` checks process liveness and `/ready` checks PostgreSQL and Redis.
 
 The host database ports are **55432 for PostgreSQL** and **56379 for Redis**, chosen to avoid other local installations. Container-to-container connections use their normal internal ports.
 
 For a complete container deployment, run `docker compose --profile app up --build -d`. Configure your own JWT secret before exposing that deployment. Docker Compose includes a clearly identified demo-only default. The API image is also suitable for hosting with managed PostgreSQL and Redis. Use HTTPS and allow persistent SSE responses at the reverse proxy.
 
 The default process includes an asynchronous background worker. Dispatch never runs inside an order HTTP handler. To run a separate worker, set `RUN_WORKER=false` on the API and run `npm run worker` with the same database, Redis and secrets. Automatic SQL migrations run before startup and use a database advisory lock.
+
+## Use the frontend
+
+Open http://localhost:3000 after starting the application. The frontend uses plain HTML, CSS and JavaScript served by Fastify, so no additional development server or frontend build command is needed. Docker packages the same `public/` assets used by the local Node server.
+
+1. Click **Create demo workspace** to create one customer, one restaurant and three riders through the evaluation API.
+2. Choose **New order**, set a total and place the order.
+3. Click **Pay order** to confirm a signed mock payment. Signing happens on the server. This helper is available only when evaluation endpoints are enabled and only to the order's customer.
+4. Switch to **Restaurant**, accept the paid order and mark the food ready.
+5. Switch to **Rider** and accept a delivery offer for the workspace's order.
+6. Use **Move to next stop** or the optional **Demo movement** toggle to send location updates, then confirm pickup and delivery.
+7. Ask about the selected order in the AI support panel. The browser calls the backend, where the Gemini key remains private.
+
+The Customer view receives authenticated SSE updates with current status, rider position and ETA. The map is a coordinate-based schematic with illustrative streets, not a street-routing provider. Demo movement is accelerated by 10 times and requires this page to remain open. Pickup and delivery confirmations remain explicit rider actions.
+
+Demo role switching uses the generated actors' JWTs, stored in tab-scoped session storage. Clearing the browser session removes those tokens from the tab without deleting server-side orders. A regular account can use **Connect account** with an existing email/password and sees only its authorized orders. Accounts can be registered through `/docs`. Connecting an account replaces the local demo identities.
+
+`GET /api/orders` provides a role-scoped recent order list. `/api/ui/config` exposes only frontend feature flags. `/api/eval/orders/:id/pay` invokes the signed mock payment handler without exposing the webhook secret. No Gemini or payment secret is included in frontend assets.
+
+Run `npm run test:ui` with the backend already running to exercise Chrome on Windows. For another environment, install Playwright Chromium and run with `CI=true` or adjust the browser channel. The CI workflow runs the browser suite with a dedicated server and no real Gemini credentials. AI replies are stubbed in browser regression tests, while provider/tool behavior has separate backend tests.
 
 ## Authentication and evaluation
 
