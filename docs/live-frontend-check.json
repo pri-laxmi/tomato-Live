@@ -1,0 +1,50 @@
+{
+  "verified_at": "2026-12-26T05:20:05.139Z",
+  "order_id": "e4c47ece-9f40-439d-8608-35df3b3ee09d",
+  "statuses": ["PLACED", "ACCEPTED", "READY", "PICKED_UP", "DELIVERED"],
+  "real_gemini": [
+    {
+      "question": "Where is my order?",
+      "status": "PLACED",
+      "delay_reason": "PAYMENT_PENDING",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ai_tools",
+      "fallback_reason": null,
+      "tools_used": [
+        "get_order_status",
+        "get_delivery_eta",
+        "get_delay_reason",
+        "get_order_timeline"
+      ]
+    },
+    {
+      "question": "Why is it late?",
+      "status": "READY",
+      "delay_reason": "RIDER_UNAVAILABLE",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "ai_tools",
+      "fallback_reason": null,
+      "tools_used": [
+        "get_order_status",
+        "get_delivery_eta",
+        "get_delay_reason",
+        "get_order_timeline"
+      ]
+    }
+  ],
+  "tracking": {
+    "initial_eta_minutes": 7,
+    "at_destination_eta_minutes": 1,
+    "delivered_eta_minutes": 0,
+    "rider_position_changed": true,
+    "gps_events": 6,
+    "latest_position": {
+      "lat": 12.975186480126343,
+      "lng": 77.59817809187567
+    }
+  },
+  "reload_preserved_order": true,
+  "browser_errors": []
+}

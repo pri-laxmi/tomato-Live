@@ -69,3 +69,13 @@ The ETA is a geographic approximation. No traffic feed, road-routing service, re
 The Docker deployment is local. Public hosting, repository visibility and the final GitHub push are not claimed as verified. The frontend is now included and served by the backend. Four Playwright browser tests pass for the complete demo order lifecycle, mobile layout, existing-account login with password-storage checks, and disabled-demo error handling. Browser tests stub the AI response to avoid spending provider quota.
 
 The tests establish the described invariants under the tested workloads. They do not establish multi-region behavior, a large-city GPS throughput benchmark or behavior under every infrastructure failure.
+
+## Complete frontend verification with real Gemini
+
+`npm run test:live` passed against the running local Docker API in Chrome. This test uses no mocked support replies. It created a new synthetic order and exercised PLACED, ACCEPTED, READY, PICKED_UP and DELIVERED through frontend controls, including the server-signed demo payment and rider acceptance.
+
+Both support questions completed a real Gemini 3.5 Flash-Lite tool exchange and returned `mode=ai_tools` with a null fallback reason. The first answer matched PLACED with PAYMENT_PENDING. The second matched READY with RIDER_UNAVAILABLE. Provider credentials were never read into browser code or written into the report.
+
+The test confirmed automatic rider movement through successful GPS requests and confirmed server-generated ETA changes through the authenticated SSE stream. ETA decreased from 7 minutes to 1 minute at the destination and became 0 after delivery. Reload retained the delivered order. No browser JavaScript errors were observed. The sanitized evidence is recorded in `docs/live-frontend-check.json`.
+
+The live test passed without requiring a production frontend fix for this flow. It is separate from the four default browser regression tests, which continue to stub AI replies to avoid using real provider quota in CI. It does not establish traffic-aware routing, real financial settlement, or public-host performance.

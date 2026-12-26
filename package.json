@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "audit": "tsx --env-file=.env src/audit.ts",
     "test:adapter": "node --import tsx --test tests/gemini.test.ts",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "test:live": "playwright test --config=playwright.live.config.ts"
   },
   "repository": {
     "type": "git",

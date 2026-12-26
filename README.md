@@ -39,6 +39,8 @@ Demo role switching uses the generated actors' JWTs, stored in tab-scoped sessio
 
 Run `npm run test:ui` with the backend already running to exercise Chrome on Windows. For another environment, install Playwright Chromium and run with `CI=true` or adjust the browser channel. The CI workflow runs the browser suite with a dedicated server and no real Gemini credentials. AI replies are stubbed in browser regression tests, while provider/tool behavior has separate backend tests.
 
+For an explicit test with real Gemini, keep the backend running with `GEMINI_API_KEY` configured in its ignored `.env`, then run `npm run test:live`. This separate browser test creates a synthetic order, makes two real support requests, follows the complete order lifecycle, checks moving rider GPS and server-calculated SSE ETA, and verifies the delivered order after reload. It does not mock network calls or load the provider key into the browser. It consumes the configured provider's quota and is excluded from regular tests and CI. A sanitized result is written under the ignored `test-results/` directory.
+
 ## Authentication and evaluation
 
 `POST /api/auth/register` accepts `email`, `password` of 10–128 characters, and `role` of `customer`, `restaurant` or `rider`. An optional `location` supplies restaurant pickup coordinates. Passwords are salted with scrypt. `POST /api/auth/login` accepts email and password and returns a signed JWT with a 24-hour lifetime.
