@@ -55,6 +55,31 @@ test("demo order moves through payment, preparation, dispatch and delivery", asy
   ).toBeVisible();
   await expect(page.locator("#stream-state")).toContainText("Live tracking");
   await expect(page.locator("#eta-value")).toHaveText(/\d/);
+  // Verify actual simulated GPS changes and a persistent, smoothly moving SVG marker.
+  await expect(page.locator("#movement-toggle")).toBeChecked();
+  await page.locator("#simulation-speed").selectOption("1");
+  const marker = page.locator(".assigned-rider");
+  await expect(marker).toHaveCount(1);
+  const initialPosition = await marker.getAttribute("data-lat");
+  const initialTransform = await marker.getAttribute("transform");
+  const originalMarker = await marker.elementHandle();
+  await expect
+    .poll(() => marker.getAttribute("data-lat"), { timeout: 12000 })
+    .not.toBe(initialPosition);
+  await expect
+    .poll(() => marker.getAttribute("transform"))
+    .not.toBe(initialTransform);
+  expect(await originalMarker!.evaluate((node) => node.isConnected)).toBe(true);
+  const movingTransform = await marker.getAttribute("transform");
+  await page.waitForTimeout(250);
+  expect(await marker.getAttribute("transform")).not.toBe(movingTransform);
+  await expect(page.locator("#map-route .delivery-route")).toHaveCount(1);
+  await page.locator("#movement-toggle").uncheck();
+  // Pause keeps the last coordinates rather than resetting the rider to its start.
+  const pausedPosition = await marker.getAttribute("data-lat");
+  await page.waitForTimeout(5500);
+  await expect(marker).toHaveAttribute("data-lat", pausedPosition!);
+  await expect(page.locator("#journey-state")).toContainText("paused");
   await expect(
     page
       .locator(".rider-capacity")
@@ -71,6 +96,18 @@ test("demo order moves through payment, preparation, dispatch and delivery", asy
     .getByRole("button", { name: "Confirm pickup", exact: true })
     .click();
   await expect(page.locator("#selected-status")).toHaveText("On the way");
+  const afterPickup = await marker.getAttribute("data-lat");
+  await page.locator("#simulation-speed").selectOption("10");
+  await page.locator("#movement-toggle").check();
+  await expect
+    .poll(() => marker.getAttribute("data-lat"), { timeout: 12000 })
+    .not.toBe(afterPickup);
+  await page.locator("#movement-toggle").uncheck();
+  await page.getByRole("button", { name: "Fit delivery route" }).click();
+  await page.locator("[data-rider-move]:not([disabled])").first().click();
+  await expect(page.locator("#journey-state")).toContainText(
+    "confirm delivery",
+  );
   await page
     .getByRole("button", { name: "Complete delivery", exact: true })
     .click();

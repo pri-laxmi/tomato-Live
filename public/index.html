@@ -176,44 +176,6 @@
                       />
                     </filter>
                   </defs>
-                  <rect width="800" height="400" fill="#f2f2ec" />
-                  <rect width="800" height="400" fill="url(#map-grid)" />
-                  <path
-                    d="M-20 330 160 290 300 130 480 90 820 50"
-                    fill="none"
-                    stroke="#dddace"
-                    stroke-width="28"
-                  />
-                  <path
-                    d="M-20 330 160 290 300 130 480 90 820 50"
-                    fill="none"
-                    stroke="#fffef9"
-                    stroke-width="23"
-                  />
-                  <path
-                    d="m590-20-60 160 40 140 70 140"
-                    fill="none"
-                    stroke="#dddace"
-                    stroke-width="24"
-                  />
-                  <path
-                    d="m590-20-60 160 40 140 70 140"
-                    fill="none"
-                    stroke="#fffef9"
-                    stroke-width="19"
-                  />
-                  <path
-                    d="M15 50q100-80 180-20v100q-120 70-180-5Z"
-                    fill="#dce7d3"
-                  />
-                  <path d="M655 240q100-50 150 10v140H670Z" fill="#dee8d5" />
-                  <g fill="#b7cba9">
-                    <circle cx="60" cy="65" r="9" />
-                    <circle cx="95" cy="85" r="12" />
-                    <circle cx="130" cy="55" r="9" />
-                    <circle cx="720" cy="305" r="12" />
-                    <circle cx="760" cy="340" r="9" />
-                  </g>
                   <g id="map-route"></g>
                   <g id="map-markers"></g>
                 </svg>
@@ -222,12 +184,22 @@
                   ><strong>Every journey starts here.</strong
                   ><span>Create a workspace and place your first order.</span>
                 </div>
+                <div
+                  id="journey-state"
+                  class="journey-state"
+                  aria-live="polite"
+                >
+                  Select an order to follow its journey
+                </div>
                 <div class="map-legend">
                   <span><i class="legend-restaurant"></i>Restaurant</span
                   ><span><i class="legend-rider"></i>Rider</span
                   ><span><i class="legend-drop"></i>Drop-off</span>
                 </div>
                 <div class="map-controls">
+                  <button id="map-fit" aria-label="Fit delivery route">
+                    Fit
+                  </button>
                   <button id="zoom-in" aria-label="Zoom in">+</button
                   ><button id="zoom-out" aria-label="Zoom out">−</button>
                 </div>
@@ -236,7 +208,7 @@
                 <span class="tiny-dot"></span
                 ><span id="map-caption"
                   >Live positions will appear when riders are online.</span
-                ><span class="muted">Illustrative streets</span>
+                ><span class="muted">Schematic route · not real streets</span>
               </div>
             </section>
 
@@ -391,8 +363,17 @@
               <p>Keep riders online and follow their deliveries.</p>
             </div>
             <label class="toggle-label"
-              ><input type="checkbox" id="movement-toggle" />
-              <span>Demo movement · 10×</span></label
+              ><input type="checkbox" id="movement-toggle" checked />
+              <span>Demo movement</span></label
+            >
+            <label class="speed-control" for="simulation-speed"
+              >Speed
+              <select id="simulation-speed">
+                <option value="1">1× real time</option>
+                <option value="5">5×</option>
+                <option value="10" selected>10× demo</option>
+                <option value="20">20× fast</option>
+              </select></label
             >
           </div>
           <div id="rider-list" class="rider-grid"></div>

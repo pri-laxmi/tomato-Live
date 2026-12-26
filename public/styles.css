@@ -485,6 +485,64 @@ h1 > span {
   min-height: 275px;
   overflow: hidden;
 }
+.journey-state {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  width: fit-content;
+  max-width: calc(100% - 28px);
+  border: 1px solid #d6dfd2;
+  border-radius: 12px;
+  background: #fffef7f2;
+  padding: 10px 14px;
+  color: #375842;
+  font-size: 12px;
+  box-shadow: 0 3px 12px #253c2410;
+  pointer-events: none;
+}
+.route-outline {
+  fill: none;
+  stroke: white;
+  stroke-width: 9;
+  stroke-linejoin: round;
+}
+.delivery-route {
+  fill: none;
+  stroke: #507e60;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.assigned-rider .pin-halo {
+  stroke: #47795e;
+  stroke-width: 2;
+}
+.stale-rider {
+  opacity: 0.45;
+}
+.fleet-card .card-heading {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.fleet-card .card-heading > div:first-child {
+  flex: 1;
+  min-width: 180px;
+}
+.speed-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin: 8px 0;
+}
+.speed-control select {
+  background: #fffef9;
+  border: 1px solid #d6dfd2;
+  border-radius: 8px;
+  padding: 6px;
+  font: inherit;
+}
 .map-wrap > svg {
   display: block;
   width: 100%;
@@ -577,6 +635,9 @@ h1 > span {
   background: none;
   font-size: 16px;
   color: #8b937f;
+}
+#map-fit {
+  font-size: 10px;
 }
 .map-controls button + button {
   border-top: 1px solid var(--line);

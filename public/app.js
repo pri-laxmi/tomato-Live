@@ -1,4 +1,6 @@
 import { api, track } from "./client.js";
+import { DeliveryMap, advance, distanceKm, routePoints } from "./map.js";
+const deliveryMap = new DeliveryMap(document.getElementById("delivery-map"));
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) =>
@@ -294,14 +296,8 @@ async function tick() {
           let pos = state.positions[r.id] || near;
           const target = state.assignments[r.id]?.route?.stops[0];
           if ($("movement-toggle").checked && target) {
-            const dx = (target.lng - pos.lng) * 108,
-              dy = (target.lat - pos.lat) * 111;
-            const km = Math.hypot(dx, dy);
-            const fraction = km ? Math.min(1, ((25 / 3600) * 5 * 10) / km) : 1;
-            pos = {
-              lat: pos.lat + (target.lat - pos.lat) * fraction,
-              lng: pos.lng + (target.lng - pos.lng) * fraction,
-            };
+            const speed = Number($("simulation-speed").value);
+            pos = advance(pos, target, (25 / 3600) * 5 * speed);
           }
           try {
             await api(`/api/riders/${r.id}/location`, {
@@ -492,53 +488,74 @@ function renderMap() {
     ...positions.map(([, p]) => p),
     ...(o ? [o] : []),
   ];
-  const lats = points.map((p) => p.lat),
-    lngs = points.map((p) => p.lng);
-  const middle = {
-    lat: (Math.min(...lats) + Math.max(...lats)) / 2,
-    lng: (Math.min(...lngs) + Math.max(...lngs)) / 2,
-  };
-  const spanLat =
-      Math.max(0.014, Math.max(...lats) - Math.min(...lats) + 0.008) /
-      state.zoom,
-    spanLng =
-      Math.max(0.025, Math.max(...lngs) - Math.min(...lngs) + 0.012) /
-      state.zoom;
-  const project = (p) => ({
-    x: 400 + ((p.lng - middle.lng) / spanLng) * 800,
-    y: 200 - ((p.lat - middle.lat) / spanLat) * 400,
-  });
-  const pin = (p, color, text, symbol) => {
-    const { x, y } = project(p);
-    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" filter="url(#pin-shadow)"><circle r="22" fill="white" opacity=".6"/><circle r="15" fill="${color}" stroke="white" stroke-width="3"/><text y="4" text-anchor="middle" fill="white" font-size="12">${symbol}</text><rect x="-47" y="24" width="94" height="21" rx="6" fill="#fffefa"/><text y="38" text-anchor="middle" class="map-pin-label">${escape(text)}</text></g>`;
-  };
-  const markers = [];
-  if (restaurant) markers.push(pin(restaurant, "#df9a6d", "Restaurant", "▤"));
-  if (o) markers.push(pin(o, "#a79ab7", "Drop-off", "⌂"));
-  for (const [id, p] of positions)
-    markers.push(pin(p, "#7f9878", riderName(id), "↗"));
-  $("map-markers").innerHTML = markers.join("");
-  const path = [];
   const loc =
     liveForOrder()?.location ||
     (o?.rider_id ? state.positions[o.rider_id] : null);
-  if (o && restaurant) {
-    if (loc) path.push(loc);
-    if (o.status !== "PICKED_UP" && o.status !== "DELIVERED")
-      path.push(restaurant);
-    path.push(o);
-  }
-  $("map-route").innerHTML =
-    path.length > 1
-      ? `<polyline points="${path
-          .map((p) => {
-            const q = project(p);
-            return `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
-          })
-          .join(
-            " ",
-          )}" stroke="#bc9b76" stroke-width="3" stroke-dasharray="6 7" stroke-linecap="round" fill="none"/>`
-      : "";
+  const assignment = o?.rider_id ? state.assignments[o.rider_id] : null;
+  const stops =
+    assignment?.route?.stops ||
+    (o && restaurant && !["DELIVERED", "CANCELLED"].includes(o.status)
+      ? [...(o.status !== "PICKED_UP" ? [restaurant] : []), o]
+      : []);
+  const terminal = o && ["DELIVERED", "CANCELLED"].includes(o.status);
+  const route = !terminal && loc && stops.length ? routePoints(loc, stops) : [];
+  const markers = positions.map(([id, p]) => ({
+    id,
+    position: p,
+    color: "#47795e",
+    label: riderName(id),
+    symbol: "➤",
+    active: id === o?.rider_id,
+    stale: !terminal && (!p.at || Date.now() - p.at >= 60000),
+  }));
+  if (restaurant)
+    markers.unshift({
+      id: "restaurant",
+      position: restaurant,
+      color: "#c57e47",
+      label: "Restaurant",
+      symbol: "▤",
+    });
+  if (o)
+    markers.unshift({
+      id: "destination",
+      position: o,
+      color: "#8a6aac",
+      label: "Drop-off",
+      symbol: "⌂",
+    });
+  deliveryMap.update({
+    key: o?.id || restaurant?.id || "empty",
+    points,
+    markers,
+    route,
+    zoom: state.zoom,
+  });
+  const target = assignment?.route?.stops?.[0];
+  const pos = o?.rider_id ? state.positions[o.rider_id] : null;
+  const arrived = target && pos && distanceKm(pos, target) < 0.015;
+  $("journey-state").textContent = !o
+    ? "Select an order to follow its journey"
+    : o.status === "DELIVERED"
+      ? "Delivered · journey complete"
+      : o.status === "CANCELLED"
+        ? "Journey cancelled"
+        : !o.rider_id
+          ? "Waiting for rider assignment"
+          : liveForOrder()?.delay_reason === "RIDER_OFFLINE"
+            ? "GPS offline · showing last known position"
+            : arrived
+              ? target.type === "pickup"
+                ? "At restaurant · confirm pickup to continue"
+                : "At destination · confirm delivery"
+              : $("movement-toggle").checked && state.online.has(o.rider_id)
+                ? o.status === "PICKED_UP"
+                  ? "Riding to customer"
+                  : "Riding to restaurant"
+                : actors("rider").some((r) => r.id === o.rider_id)
+                  ? "Simulation paused · enable demo movement"
+                  : "Live rider position · waiting for next GPS update";
+
   $("map-empty").hidden = !!restaurant || positions.length > 0;
   $("map-caption").textContent = o?.rider_id
     ? `${riderName(o.rider_id)} · live updates every five seconds`
@@ -822,6 +839,12 @@ $("zoom-out").addEventListener("click", () => {
   state.zoom = Math.max(0.6, state.zoom - 0.2);
   renderMap();
 });
+$("map-fit").addEventListener("click", () => {
+  deliveryMap.viewport = null;
+  state.zoom = 1;
+  renderMap();
+});
+$("movement-toggle").addEventListener("change", renderMap);
 $("login-button").addEventListener("click", () => {
   $("login-error").hidden = true;
   $("login-dialog").showModal();

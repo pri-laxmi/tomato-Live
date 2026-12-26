@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test --test-concurrency=1 --test-timeout=120000 tests/backend.test.ts tests/gemini.test.ts tests/client.test.ts",
+    "test": "node --import tsx --test --test-concurrency=1 --test-timeout=120000 tests/backend.test.ts tests/gemini.test.ts tests/client.test.ts tests/map.test.js",
     "dev": "tsx --env-file=.env src/server.ts",
     "build": "tsc && node -e \"require('node:fs').copyFileSync('src/schema.sql','dist/schema.sql')\"",
     "start": "node --env-file=.env dist/server.js",

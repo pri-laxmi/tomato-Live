@@ -18,6 +18,10 @@ export async function registerFrontend(app: FastifyInstance) {
       file: "app.js",
       type: "text/javascript; charset=utf-8",
     },
+    "/assets/map.js": {
+      file: "map.js",
+      type: "text/javascript; charset=utf-8",
+    },
     "/assets/client.js": {
       file: "client.js",
       type: "text/javascript; charset=utf-8",
