@@ -2,16 +2,26 @@
 
 A food delivery backend with PostgreSQL transactions, Redis GEO, BullMQ dispatch, SSE tracking and grounded AI tool calling. A lightweight delivery workspace is served from the same backend at `/`.
 
+**Live demo:** [Frontend](https://tomato-live-singapore.onrender.com) · [OpenAPI docs](https://tomato-live-singapore.onrender.com/docs). The free host can take about a minute to wake after inactivity. Use synthetic data in this evaluation deployment.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, data model, concurrency guarantees and design trade-offs.
+
 For a free demonstration deployment of the frontend, API, PostgreSQL and Redis-compatible storage, see [DEPLOY.md](DEPLOY.md). The included Render Blueprint keeps secrets in hosting environment settings and disables automatic deployments.
 
 ## Run locally
 
-Use Node.js 22 or later and Docker Desktop. Install dependencies with `npm ci`. Copy `.env.example` to `.env` and replace `JWT_SECRET` with a random string of at least 32 characters. The example contains local development database credentials and the webhook secret required by the evaluation brief. Keep real credentials in the ignored `.env` file.
+Use Node.js 22 or later and a running Docker Desktop. Run the following from the repository root. The setup command creates `.env` from the example and generates a private random JWT secret **only if `.env` does not already exist**; it never prints that secret or overwrites an existing environment file.
 
 ```sh
-docker compose up -d
+npm ci
+node -e "const fs=require('node:fs'),crypto=require('node:crypto'); if(fs.existsSync('.env')) { console.log('Existing .env kept.'); } else { fs.writeFileSync('.env',fs.readFileSync('.env.example','utf8').replace('replace-with-at-least-32-random-characters',crypto.randomBytes(32).toString('hex')),{flag:'wx',mode:0o600}); console.log('Created .env with a private JWT secret.'); }"
+docker compose up -d postgres redis
 npm run dev
 ```
+
+`.env.example` contains the public local Docker username/password and the challenge's public mock-webhook fixture. It contains no Gemini key, cloud connection URL or real JWT secret. If you already have `.env`, keep your private values and compare its local database/Redis settings with this example; blank `DATABASE_URL`, `REDIS_URL` or `PAYMENT_WEBHOOK_SECRET` values do not provide a working setup. Replace any remaining JWT placeholder with a securely generated random value of at least 32 characters.
+
+Gemini is optional for startup. Add your key only to the ignored `.env` file to test real AI support; otherwise the API clearly labels its factual fallback. For cloud deployment, use the hosting environment settings described in [DEPLOY.md](DEPLOY.md), including managed database URLs and a separate JWT secret. Never upload the local `.env` to Git or use the local Docker credentials as cloud credentials.
 
 The frontend runs at http://localhost:3000 and Swagger UI at http://localhost:3000/docs. The JSON specification is available at `/openapi.json`. `/health` checks process liveness and `/ready` checks PostgreSQL and Redis.
 
@@ -52,6 +62,28 @@ For an explicit test with real Gemini, keep the backend running with `GEMINI_API
 Send `Authorization: Bearer <token>` on authenticated requests. Ownership is checked as well as role. Admin self-registration is disabled. Set `ADMIN_PASSWORD` in your local environment, then run `npm run admin -- ops@example.com` and log in normally.
 
 Set `ENABLE_EVAL_ENDPOINTS=true` for evaluation. `POST /api/eval/actors` accepts the exact actor-generation contract from the brief, including `near` and `rider_capacity`. Its response has `riders`, `restaurants` and `customers`, each containing IDs and valid tokens. Riders also include capacity. Coordinates are seeded near the requested point and riders start online. This endpoint creates real database actors and exposes no admin tokens.
+
+For test access, use **Create demo workspace** on the frontend; it creates customer, restaurant and rider sessions and supports role switching. API evaluators use the JWTs from `/api/eval/actors`. There is no shared test password in the repository. To test password login, register a synthetic account through `/docs` and use that account's own email/password. Admin access is provisioned separately with the local admin command above.
+
+## Feature status
+
+| Requirement | Status | Evidence and scope |
+| --- | --- | --- |
+| M1: JWT roles, ownership, validation and consistent errors | Implemented | Customer, restaurant, rider and admin authorization; backend tests and live customer/rider/restaurant flow |
+| M2: State machine and idempotent creation | Implemented | Payment-gated acceptance, legal transitions, cancellation rules and concurrent idempotency tests |
+| M3: Efficient rider locations and offline detection | Implemented | Redis GEO, atomic pings, 60-second freshness and stale-rider tests |
+| M4: Asynchronous safe dispatch | Implemented | BullMQ worker, outbox/reconciliation, nearest eligible rider, 30-second offers, reservations and dispatch-race tests |
+| M5: Live tracking and ETA | Implemented | Authenticated SSE, live GPS and distance-based ETA; delivered-order reload and movement verified publicly |
+| M6: Signed mock payment webhook | Implemented | Raw-body HMAC, timestamp/amount checks and replay protection; public API checks passed |
+| M7: Grounded AI support and delay classification | Implemented | Native Gemini tool calls with authorized order data, factual final rendering and explicit fallback; two real support requests passed on the live app |
+| G1: Dispatch concurrency integration tests | Implemented | Parallel assignment, capacity, timeout/cancellation and batching race cases in `tests/backend.test.ts` |
+| G2: Simulator | Implemented | Default 200 orders / 100 riders; recorded local 300-order run in `docs/testing.md` |
+| Bonus: Route-aware batching | Implemented | Up to two orders, capacity limits, pickup proximity, bounded detours and acceptance revalidation |
+| Bonus: Surge-aware assignment | Implemented | Demand/supply-based radius expansion; fixed checkout prices |
+| Bonus: Rate limiting | Implemented | Redis counters per actor and endpoint category, with consistent 429 errors |
+| Frontend, map and API docs | Implemented | Illustrated neighborhood, rider speed/pause controls, role views, Gemini support and `/docs` |
+
+The local automated suite has 41 tests; four browser regression tests and a separate real-Gemini browser test passed against the public deployment. Regular browser regression tests stub AI responses; the opt-in live test makes actual provider calls. The 300-order load evidence is from local containers, not the free cloud host. Free hosting sleeps, free Redis-compatible storage is not durable, and the map/ETA do not use a traffic or road-routing service. See [DEPLOY.md](DEPLOY.md) and [docs/testing.md](docs/testing.md) for limits.
 
 ## Order and payment flow
 
@@ -122,4 +154,18 @@ The simulator defaults to 200 orders and 100 moving riders. It signs payments, t
 
 Rate limiting uses atomic Redis counters per actor and endpoint category, with separate limits for location and AI requests. A rejected request uses the same error envelope and a Retry-After header. Logs redact authorization and signature headers. `RATE_LIMIT_MULTIPLIER` is available for explicitly configured environments.
 
-See `docs/walkthrough.md` for the architecture explanation and demonstration sequence. The repository includes a Docker image and GitHub Actions workflow. Public hosting and the final Git push are left to the repository owner as requested.
+The repository includes a Docker image and GitHub Actions workflow. The application is deployed publicly; source pushes and final submission remain under the repository owner's control. Technical design is documented in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## AI development usage log
+
+This is a summary of AI assistance during development, separate from Gemini's runtime order-support feature. The owner supplied the brief, selected providers and deployment regions, and authorized publishing actions. Codex assisted with the following work:
+
+| Work area | AI assistance | Checks performed |
+| --- | --- | --- |
+| Backend and schema | Drafted and revised APIs, SQL constraints, dispatch transactions, outbox, GEO storage, tracking and mock payments | Type checking, integration tests, race tests, SQL invariant audits and simulator runs |
+| Runtime AI adapter | Implemented Gemini's native function-call exchange, argument/ownership validation and factual response rendering | Controlled-provider adapter tests, malicious-call tests and real local/cloud tool-calling tests |
+| Frontend and map | Built role-based demo flows, authenticated SSE client, illustrated map and rider animation | Desktop/mobile browser tests, public order lifecycle, moving GPS and ETA checks |
+| Deployment | Prepared Docker/Render configuration and assisted with free managed services and server-side environment configuration | Blueprint schema validation, public health/readiness checks and live browser/API tests |
+| Documentation | Drafted setup instructions, feature status and architecture descriptions from the source and recorded results | Source comparison, local setup verification, link checks and secret scans |
+
+The verification column records checks performed during this work. The repository owner controls final review and submission. Real credentials and private conversation transcripts are excluded from this summary. Application AI answers remain grounded in authorized tools, with visible fallback when Gemini is unavailable.
