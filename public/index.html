@@ -6,7 +6,9 @@
     <meta name="theme-color" content="#f8f7f3" />
     <title>Tomato Live · Delivery workspace</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/assets/leaflet.css" />
     <link rel="stylesheet" href="/assets/styles.css" />
+    <script defer src="/assets/leaflet.js"></script>
     <script type="module" src="/assets/app.js"></script>
   </head>
   <body>
@@ -126,7 +128,7 @@
                   <h2 id="map-heading">Delivery area</h2>
                   <p>
                     Bengaluru demo area
-                    <span class="middle-dot">·</span> Schematic view
+                    <span class="middle-dot">·</span> Street map
                   </p>
                 </div>
                 <span id="stream-state" class="pill neutral"
@@ -134,51 +136,14 @@
                 >
               </div>
               <div class="map-wrap">
-                <svg
+                <div
                   id="delivery-map"
-                  viewBox="0 0 800 400"
-                  role="img"
-                  aria-label="Schematic map of restaurant, delivery destination and live rider positions"
-                >
-                  <defs>
-                    <pattern
-                      id="map-grid"
-                      width="100"
-                      height="80"
-                      patternUnits="userSpaceOnUse"
-                    >
-                      <rect
-                        x="7"
-                        y="7"
-                        width="86"
-                        height="66"
-                        rx="10"
-                        fill="#ebece5"
-                      />
-                      <path
-                        d="M0 0H100M0 0V80"
-                        stroke="#fffefa"
-                        stroke-width="8"
-                      />
-                    </pattern>
-                    <filter
-                      id="pin-shadow"
-                      x="-50%"
-                      y="-50%"
-                      width="200%"
-                      height="200%"
-                    >
-                      <feDropShadow
-                        dx="0"
-                        dy="3"
-                        stdDeviation="4"
-                        flood-opacity=".12"
-                      />
-                    </filter>
-                  </defs>
-                  <g id="map-route"></g>
-                  <g id="map-markers"></g>
-                </svg>
+                  aria-label="Interactive street map with live rider locations"
+                ></div>
+                <div id="map-network" class="map-network" role="status" hidden>
+                  Street tiles unavailable. Check your internet connection. Live
+                  positions still update.
+                </div>
                 <div id="map-empty" class="map-empty">
                   <span class="map-empty-icon">↗</span
                   ><strong>Every journey starts here.</strong
@@ -208,7 +173,7 @@
                 <span class="tiny-dot"></span
                 ><span id="map-caption"
                   >Live positions will appear when riders are online.</span
-                ><span class="muted">Schematic route · not real streets</span>
+                ><span class="muted">Real streets · simulated route</span>
               </div>
             </section>
 

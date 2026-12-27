@@ -832,12 +832,10 @@ $("support-form").addEventListener("submit", (e) => {
   }
 });
 $("zoom-in").addEventListener("click", () => {
-  state.zoom = Math.min(1.8, state.zoom + 0.2);
-  renderMap();
+  deliveryMap.zoomBy(1);
 });
 $("zoom-out").addEventListener("click", () => {
-  state.zoom = Math.max(0.6, state.zoom - 0.2);
-  renderMap();
+  deliveryMap.zoomBy(-1);
 });
 $("map-fit").addEventListener("click", () => {
   deliveryMap.viewport = null;

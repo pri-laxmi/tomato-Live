@@ -228,6 +228,8 @@ test("frontend assets and feature flags are public without exposing provider sec
     "/assets/app.js",
     "/assets/client.js",
     "/assets/map.js",
+    "/assets/leaflet.js",
+    "/assets/leaflet.css",
     "/assets/styles.css",
     "/favicon.svg",
   ]) {

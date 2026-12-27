@@ -18,6 +18,14 @@ export async function registerFrontend(app: FastifyInstance) {
       file: "app.js",
       type: "text/javascript; charset=utf-8",
     },
+    "/assets/leaflet.js": {
+      file: "../node_modules/leaflet/dist/leaflet.js",
+      type: "text/javascript; charset=utf-8",
+    },
+    "/assets/leaflet.css": {
+      file: "../node_modules/leaflet/dist/leaflet.css",
+      type: "text/css; charset=utf-8",
+    },
     "/assets/map.js": {
       file: "map.js",
       type: "text/javascript; charset=utf-8",
@@ -36,11 +44,11 @@ export async function registerFrontend(app: FastifyInstance) {
     app.get(url, { schema: { hide: true } }, async (_r, s) => {
       s.header("Cache-Control", "no-cache")
         .header("X-Content-Type-Options", "nosniff")
-        .header("Referrer-Policy", "same-origin");
+        .header("Referrer-Policy", "strict-origin-when-cross-origin");
       if (url === "/")
         s.header(
           "Content-Security-Policy",
-          "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+          "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         );
       return s
         .type(asset.type)

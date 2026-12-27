@@ -485,6 +485,80 @@ h1 > span {
   min-height: 275px;
   overflow: hidden;
 }
+#delivery-map {
+  width: 100%;
+  height: 410px;
+  background: #e8ede5;
+  z-index: 0;
+}
+.map-wrap .leaflet-container {
+  font-family: inherit;
+}
+.map-wrap .leaflet-control-attribution {
+  font-size: 10px;
+  max-width: 100%;
+}
+.map-wrap .leaflet-control-scale {
+  margin-bottom: 58px;
+}
+.delivery-pin {
+  background: #47795e;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 3px 12px #142d3645;
+  text-align: center;
+  color: white;
+}
+.delivery-pin .street-pin-symbol {
+  display: block;
+  font-size: 21px;
+  line-height: 38px;
+}
+.restaurant-pin {
+  background: #c57e47;
+}
+.destination-pin {
+  background: #8a6aac;
+}
+.assigned-rider {
+  outline: 6px solid #47795e30;
+}
+.street-pin-label {
+  position: absolute;
+  top: 47px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #fffef9;
+  color: #304133;
+  font-size: 10px;
+  box-shadow: 0 2px 5px #142d3620;
+}
+.map-network {
+  position: absolute;
+  z-index: 500;
+  bottom: 72px;
+  left: 14px;
+  right: 14px;
+  background: #fff4df;
+  color: #735226;
+  padding: 9px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.map-legend,
+.map-controls,
+.journey-state,
+.map-empty {
+  z-index: 500;
+}
+@media (max-width: 600px) {
+  #delivery-map {
+    height: 360px;
+  }
+}
 .journey-state {
   position: absolute;
   top: 14px;

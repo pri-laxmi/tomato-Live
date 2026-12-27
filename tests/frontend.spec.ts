@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  // Regression tests must not depend on or repeatedly download public map tiles.
+  await page.route("https://tile.openstreetmap.org/**", (route) =>
+    route.abort(),
+  );
+});
+
 test("demo order moves through payment, preparation, dispatch and delivery", async ({
   page,
 }) => {
@@ -20,6 +27,23 @@ test("demo order moves through payment, preparation, dispatch and delivery", asy
     page.getByRole("heading", { name: "Your delivery, in motion." }),
   ).toBeVisible();
   await expect(page.locator("#health")).toContainText("Connected");
+  await expect(page.locator(".leaflet-container")).toBeVisible();
+  await expect(page.locator(".leaflet-control-attribution")).toContainText(
+    "OpenStreetMap",
+  );
+  const zoom = Number(
+    await page.locator("#delivery-map").getAttribute("data-zoom"),
+  );
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await expect(page.locator("#delivery-map")).toHaveAttribute(
+    "data-zoom",
+    String(zoom + 1),
+  );
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  await expect(page.locator("#delivery-map")).toHaveAttribute(
+    "data-zoom",
+    String(zoom),
+  );
   await page.locator("#setup-button").click();
   await expect(page.locator("#session-label")).toHaveText("Demo workspace");
   await expect(page.locator(".rider-tile")).toHaveCount(3);
@@ -61,19 +85,20 @@ test("demo order moves through payment, preparation, dispatch and delivery", asy
   const marker = page.locator(".assigned-rider");
   await expect(marker).toHaveCount(1);
   const initialPosition = await marker.getAttribute("data-lat");
-  const initialTransform = await marker.getAttribute("transform");
+  const initialTransform = await marker.getAttribute("data-position");
   const originalMarker = await marker.elementHandle();
   await expect
     .poll(() => marker.getAttribute("data-lat"), { timeout: 12000 })
     .not.toBe(initialPosition);
   await expect
-    .poll(() => marker.getAttribute("transform"))
+    .poll(() => marker.getAttribute("data-position"))
     .not.toBe(initialTransform);
   expect(await originalMarker!.evaluate((node) => node.isConnected)).toBe(true);
-  const movingTransform = await marker.getAttribute("transform");
+  const movingTransform = await marker.getAttribute("data-position");
   await page.waitForTimeout(250);
-  expect(await marker.getAttribute("transform")).not.toBe(movingTransform);
-  await expect(page.locator("#map-route .delivery-route")).toHaveCount(1);
+  expect(await marker.getAttribute("data-position")).not.toBe(movingTransform);
+  await expect(page.locator(".delivery-route")).toHaveCount(1);
+  await expect(page.locator(".delivery-route")).toHaveAttribute("d", /L/);
   await page.locator("#movement-toggle").uncheck();
   // Pause keeps the last coordinates rather than resetting the rider to its start.
   const pausedPosition = await marker.getAttribute("data-lat");
