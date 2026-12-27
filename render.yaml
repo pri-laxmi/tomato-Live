@@ -1,8 +1,8 @@
 # Frontend, API, SSE and async worker share one free web service.
-# PostgreSQL is supplied by a separate Neon Free project.
+# PostgreSQL uses the existing Singapore Neon Free project, as requested.
 # Singapore deployment. Keep the unapproved Frankfurt Blueprint unapplied.
-# Render permits one Free Key Value per workspace: provision this Redis only
-# after the Singapore workspace has a free slot. Do not upgrade automatically.
+# Adopt the existing Singapore Redis rather than creating a second instance.
+# All resources must remain on Free plans; do not upgrade automatically.
 services:
   - type: keyvalue
     name: tomato-live-redis-singapore
@@ -41,7 +41,7 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
       - key: ENABLE_EVAL_ENDPOINTS
-        value: "false"
+        value: "true" # Public challenge demo: synthetic actors and mock payments only.
       - key: RUN_WORKER
         value: "true"
       - key: DB_POOL_MAX

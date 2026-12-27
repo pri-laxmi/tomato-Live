@@ -2,17 +2,21 @@
 
 The frontend, Fastify API, SSE gateway and asynchronous BullMQ worker run together in one Render Docker web service. Neon supplies PostgreSQL. Render Key Value supplies the Redis-compatible queue, GEO index and Pub/Sub. There is one HTTPS application URL, so a separate frontend host, CORS setup and frontend secrets are unnecessary.
 
-`render.yaml` defines only Free Render resources and disables automatic application deployments. It contains no credentials. No cloud resources have been provisioned by adding these files. You perform the final Git push before importing the Blueprint.
+`render.yaml` defines only Free Render resources and disables automatic application deployments. It contains no credentials. Provisioning is separate from editing this file. You perform every Git push yourself.
 
 ## Singapore preparation status
 
-The current local Blueprint targets Singapore and uses distinct names, `tomato-live-singapore` and `tomato-live-redis-singapore`, to avoid adopting or replacing Frankfurt resources. The Neon project `tomato-live-singapore` has already been created in the personal Free organization, in `aws-ap-southeast-1`, with database `tomato` and compute capped at 0.25 CU. Reuse this project rather than creating another database.
+The local Blueprint targets Singapore for the app and Redis, with distinct names `tomato-live-singapore` and `tomato-live-redis-singapore`. PostgreSQL uses the existing **Singapore** Neon Free project `tomato-live-singapore`, database `tomato`, with compute capped at 0.25 CU. All selected services are in Singapore. The Frankfurt PostgreSQL project `tomato-live-demo` is retained separately and is not selected. Do not create another PostgreSQL database or delete either existing Neon project.
 
-The Frankfurt PostgreSQL project and private Key Value instance remain intact. The existing unapproved Render Blueprint still describes Frankfurt; do not approve its old plan. No Singapore web service or Key Value instance has been created yet.
+The Frankfurt Redis instance `tomato-live-redis` has been deleted following explicit authorization. Its Free replacement `tomato-live-redis-singapore` is available in **My Workspace**, with external access blocked and `noeviction` enabled. Frankfurt PostgreSQL remains intact. The existing unapproved Render Blueprint still describes Frankfurt; do not approve its old plan.
 
-Render permits only one Free Key Value instance per workspace, and the retained Frankfurt instance occupies the slot in **My Workspace**. Keeping it while creating a second Free instance in that same workspace is not supported. Do not select a paid plan to get past this limit. The Singapore plan can be applied only after the intended workspace has an available Free Key Value slot; any later deletion or workspace change needs your explicit instruction.
+Render permits only one Free Key Value instance per workspace. Reuse the existing Singapore instance through Blueprint adoption (`existingResources: adopt` when using the Render connector), rather than trying to create a duplicate. Review the plan to ensure it captures the intended Singapore Redis and creates or adopts only the intended app. Do not select a paid plan to get past a limit.
 
-These local edits have not been pushed. Render cannot replan from them until you push the new commit. After that, create a separate Singapore Blueprint with automatic sync disabled and review its plan. Keep the existing Frankfurt Blueprint unapplied. Supply the Singapore Neon connection URL privately in Render; do not reuse the Frankfurt URL.
+The Free web service `tomato-live-singapore` is now live at [the frontend](https://tomato-live-singapore.onrender.com) and [API documentation](https://tomato-live-singapore.onrender.com/docs). It was created directly through Render using the already-pushed application commit `af171b2`, so no local changes needed to be pushed to deploy it. The application source is unchanged by the later region-only configuration edits. The service runs the Dockerfile, uses the Singapore Neon project over verified TLS and Singapore Redis over the private network, and has automatic deployments disabled.
+
+These local configuration edits have not been pushed. They do not automatically manage the live service yet. After your next push, an optional Singapore Blueprint must **adopt both existing Singapore resources**, with automatic sync disabled. Review the plan carefully to avoid duplicate Free resources or resetting environment values. Keep the old Frankfurt Blueprint unapplied. The live database URL and random JWT signing key are stored only in Render environment settings; they are absent from this repository.
+
+Public checks passed for health/readiness, frontend assets and OpenAPI; all four browser regression tests passed against the public origin, including the full order lifecycle, moving rider, pause/resume, SSE tracking and mobile layout. Separate API checks passed for idempotency, ownership, payment signatures and replay rejection. Regular browser tests stub AI replies; a separate real API support request confirmed factual fallback with `AI_NOT_CONFIGURED`. No real Gemini cloud call has been verified. Add `GEMINI_API_KEY` directly in the live service's Render Environment page and redeploy to enable it, then run the opt-in live test. Do not paste the key into chat or Git.
 
 ## What “free” covers
 
@@ -28,8 +32,8 @@ Official limits: [Render Free](https://render.com/docs/free), [Render Key Value]
 
 ## 1. Create PostgreSQL on Neon
 
-1. Sign in at [Neon Console](https://console.neon.tech/). Reuse the existing **Free** project `tomato-live-singapore`. For a fresh installation in another account, create a project of that name on Free.
-2. Choose **AWS Singapore** (`aws-ap-southeast-1`), matching both Render services' `singapore` region. If changing Render regions, change **both** services together before creation.
+1. Sign in at [Neon Console](https://console.neon.tech/). Reuse the existing **Free** project `tomato-live-singapore`, database `tomato`.
+2. PostgreSQL is in **AWS Singapore** (`aws-ap-southeast-1`), matching the app and Redis. Keep the app and Redis together for Render private networking; PostgreSQL connects separately over verified TLS.
 3. Use a dedicated, empty database for this application. Do not reuse a production database: the app creates its schema automatically at startup.
 4. Open **Connect**, choose the intended database/role, and copy the PostgreSQL connection URL privately. Use the direct URL for this single-instance demo; the migration uses transaction-scoped locks and the pool is limited to ten connections.
 5. Use `sslmode=verify-full` in that URL. If the console provides `sslmode=require`, replace only that query parameter with `sslmode=verify-full`, preserving the hostname, credentials and other parameters. This enables server-certificate verification. Never disable TLS certificate verification to fix a connection error.
@@ -46,7 +50,7 @@ Your existing walkthrough Word/PDF/Markdown files remain locally excluded from G
 
 1. Sign in at [Render](https://dashboard.render.com/). Use a workspace with a Free web-service allowance and no existing Free Key Value instance, or reuse your existing compatible instance through manual configuration instead of creating a second one.
 2. Choose **New → Blueprint**, connect your repository and select the branch you just pushed. Use `render.yaml` from the repository root.
-3. Confirm the plan lists **one Free web service** and **one Free Key Value instance**. Do not approve a paid plan if the Free option is unavailable.
+3. For this existing deployment, adopt the existing Singapore web service and Key Value instance instead of creating duplicates. For a fresh deployment, confirm the plan lists **one Free web service** and **one Free Key Value instance**. Do not approve a paid plan if the Free option is unavailable.
 4. Provide the prompted environment values using the table below. For optional Gemini, leave the value empty if the form allows; otherwise omit that variable from the initial creation form and add it in the web service's Environment page later.
 5. Apply the Blueprint. Render builds the Dockerfile and starts the API. SQL migrations run automatically before the server listens; there is no paid pre-deploy job or shell command to run.
 6. Open the assigned `https://…onrender.com` URL. The frontend lives at `/`, API docs at `/docs`, and API endpoints under `/api`.
@@ -57,11 +61,11 @@ Your existing walkthrough Word/PDF/Markdown files remain locally excluded from G
 | --- | --- |
 | `DATABASE_URL` | Private Neon connection URL with `sslmode=verify-full`; entered in the Render dashboard |
 | `REDIS_URL` | Private connection string injected from the Blueprint's Key Value service |
-| `JWT_SECRET` | Random 256-bit value generated by Render; keep stable across deployments |
+| `JWT_SECRET` | Cryptographically random signing key in Render environment settings; keep stable across deployments. The live service received a separately generated random key; a future Blueprint preserves it with `generateValue: true`. |
 | `PAYMENT_WEBHOOK_SECRET` | For a private/general deployment, generate a new random secret of at least 32 characters and configure your mock provider to use it |
 | `GEMINI_API_KEY` | Optional server-only Gemini key; enter directly into Render, never into the frontend |
 | `GEMINI_MODEL` | Existing configured model, `gemini-3.5-flash-lite` |
-| `ENABLE_EVAL_ENDPOINTS` | `false` initially; see evaluation mode below |
+| `ENABLE_EVAL_ENDPOINTS` | `true` for the current challenge demonstration; see evaluation mode below |
 | `RUN_WORKER` | `true`; dispatch still runs asynchronously outside HTTP handlers |
 | `DB_POOL_MAX` | `10`, reducing connections on the free PostgreSQL tier |
 | `DB_CONNECT_TIMEOUT_MS` | `15000`, allowing more time for a sleeping database to resume |
@@ -77,7 +81,7 @@ For additional isolation from other services in your Render workspace, enable **
 
 ### Evaluation and frontend demo mode
 
-The public deployment initially disables unauthenticated actor creation and the signed mock-payment helper. For the evaluator and **Create demo workspace** button, set these two values in Render's Environment page and redeploy:
+The current public challenge deployment enables unauthenticated synthetic actor creation and the signed mock-payment helper so that the evaluator and **Create demo workspace** button work. The required Render settings are:
 
 ```text
 ENABLE_EVAL_ENDPOINTS=true
@@ -128,4 +132,4 @@ This checks formatting and required values without connecting or printing them. 
 - **Updates do not appear after your next push:** auto-deploys are off. In Render select **Manual Deploy → Deploy latest commit** after reviewing the new commit.
 - **Secrets were exposed elsewhere:** rotate the affected provider credential and replace the dashboard value. Deleting a key from a current file does not remove it from an already published history.
 
-Actual public deployment and managed-service compatibility must be verified after your push and account setup. Local tests do not establish a live deployment URL or production capacity.
+Public verification establishes the demo behavior recorded above, not production capacity. The full 300-order load benchmark has not been repeated on these free cloud resources.
