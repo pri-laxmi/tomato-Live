@@ -4,6 +4,16 @@ The frontend, Fastify API, SSE gateway and asynchronous BullMQ worker run togeth
 
 `render.yaml` defines only Free Render resources and disables automatic application deployments. It contains no credentials. No cloud resources have been provisioned by adding these files. You perform the final Git push before importing the Blueprint.
 
+## Singapore preparation status
+
+The current local Blueprint targets Singapore and uses distinct names, `tomato-live-singapore` and `tomato-live-redis-singapore`, to avoid adopting or replacing Frankfurt resources. The Neon project `tomato-live-singapore` has already been created in the personal Free organization, in `aws-ap-southeast-1`, with database `tomato` and compute capped at 0.25 CU. Reuse this project rather than creating another database.
+
+The Frankfurt PostgreSQL project and private Key Value instance remain intact. The existing unapproved Render Blueprint still describes Frankfurt; do not approve its old plan. No Singapore web service or Key Value instance has been created yet.
+
+Render permits only one Free Key Value instance per workspace, and the retained Frankfurt instance occupies the slot in **My Workspace**. Keeping it while creating a second Free instance in that same workspace is not supported. Do not select a paid plan to get past this limit. The Singapore plan can be applied only after the intended workspace has an available Free Key Value slot; any later deletion or workspace change needs your explicit instruction.
+
+These local edits have not been pushed. Render cannot replan from them until you push the new commit. After that, create a separate Singapore Blueprint with automatic sync disabled and review its plan. Keep the existing Frankfurt Blueprint unapplied. Supply the Singapore Neon connection URL privately in Render; do not reuse the Frankfurt URL.
+
 ## What “free” covers
 
 This is a demonstration deployment, not an always-on production service. Check each dashboard still shows Free before creating resources. Keep paid upgrades, auto-upgrades and paid add-ons disabled. Existing account-wide usage can reduce your available allowance.
@@ -18,8 +28,8 @@ Official limits: [Render Free](https://render.com/docs/free), [Render Key Value]
 
 ## 1. Create PostgreSQL on Neon
 
-1. Sign in at [Neon Console](https://console.neon.tech/). Select the **Free** plan and create a project such as `tomato-live-demo`.
-2. Choose an AWS region close to Frankfurt, matching the Render region in the Blueprint. If changing Render regions, change **both** services together before creation.
+1. Sign in at [Neon Console](https://console.neon.tech/). Reuse the existing **Free** project `tomato-live-singapore`. For a fresh installation in another account, create a project of that name on Free.
+2. Choose **AWS Singapore** (`aws-ap-southeast-1`), matching both Render services' `singapore` region. If changing Render regions, change **both** services together before creation.
 3. Use a dedicated, empty database for this application. Do not reuse a production database: the app creates its schema automatically at startup.
 4. Open **Connect**, choose the intended database/role, and copy the PostgreSQL connection URL privately. Use the direct URL for this single-instance demo; the migration uses transaction-scoped locks and the pool is limited to ten connections.
 5. Use `sslmode=verify-full` in that URL. If the console provides `sslmode=require`, replace only that query parameter with `sslmode=verify-full`, preserving the hostname, credentials and other parameters. This enables server-certificate verification. Never disable TLS certificate verification to fix a connection error.
