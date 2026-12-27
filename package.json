@@ -16,7 +16,9 @@
     "audit": "tsx --env-file=.env src/audit.ts",
     "test:adapter": "node --import tsx --test tests/gemini.test.ts",
     "test:ui": "playwright test",
-    "test:live": "playwright test --config=playwright.live.config.ts"
+    "test:live": "playwright test --config=playwright.live.config.ts",
+    "deploy:smoke": "node scripts/deploy-smoke.mjs",
+    "deploy:check": "node --env-file-if-exists=.env.deploy.local scripts/check-deploy.mjs"
   },
   "repository": {
     "type": "git",

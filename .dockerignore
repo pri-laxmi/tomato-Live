@@ -6,3 +6,6 @@ dist
 tests
 docs
 coverage
+output
+test-results
+playwright-report

@@ -1,0 +1,49 @@
+# Frontend, API, SSE and async worker share one free web service.
+# PostgreSQL is supplied by a separate Neon Free project.
+services:
+  - type: keyvalue
+    name: tomato-live-redis
+    plan: free
+    region: frankfurt
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=256
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tomato-live-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: ENABLE_EVAL_ENDPOINTS
+        value: "false"
+      - key: RUN_WORKER
+        value: "true"
+      - key: DB_POOL_MAX
+        value: "10"
+      - key: DB_CONNECT_TIMEOUT_MS
+        value: "15000"
+      - key: LOG_LEVEL
+        value: info

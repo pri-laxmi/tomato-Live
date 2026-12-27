@@ -5,8 +5,8 @@ import { readFile } from "node:fs/promises";
 import { config } from "./config.js";
 export const db = new pg.Pool({
   connectionString: config.DATABASE_URL,
-  max: 40,
-  connectionTimeoutMillis: 5000,
+  max: config.DB_POOL_MAX,
+  connectionTimeoutMillis: config.DB_CONNECT_TIMEOUT_MS,
 });
 export const redis = new Redis(config.REDIS_URL, {
   maxRetriesPerRequest: 2,

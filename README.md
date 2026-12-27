@@ -2,6 +2,8 @@
 
 A food delivery backend with PostgreSQL transactions, Redis GEO, BullMQ dispatch, SSE tracking and grounded AI tool calling. A lightweight delivery workspace is served from the same backend at `/`.
 
+For a free demonstration deployment of the frontend, API, PostgreSQL and Redis-compatible storage, see [DEPLOY.md](DEPLOY.md). The included Render Blueprint keeps secrets in hosting environment settings and disables automatic deployments.
+
 ## Run locally
 
 Use Node.js 22 or later and Docker Desktop. Install dependencies with `npm ci`. Copy `.env.example` to `.env` and replace `JWT_SECRET` with a random string of at least 32 characters. The example contains local development database credentials and the webhook secret required by the evaluation brief. Keep real credentials in the ignored `.env` file.
