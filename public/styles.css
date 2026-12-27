@@ -536,18 +536,6 @@ h1 > span {
   font-size: 10px;
   box-shadow: 0 2px 5px #142d3620;
 }
-.map-network {
-  position: absolute;
-  z-index: 500;
-  bottom: 72px;
-  left: 14px;
-  right: 14px;
-  background: #fff4df;
-  color: #735226;
-  padding: 9px;
-  border-radius: 8px;
-  font-size: 12px;
-}
 .map-legend,
 .map-controls,
 .journey-state,

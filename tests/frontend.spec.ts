@@ -1,12 +1,5 @@
 import { test, expect } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
-  // Regression tests must not depend on or repeatedly download public map tiles.
-  await page.route("https://tile.openstreetmap.org/**", (route) =>
-    route.abort(),
-  );
-});
-
 test("demo order moves through payment, preparation, dispatch and delivery", async ({
   page,
 }) => {
@@ -28,9 +21,7 @@ test("demo order moves through payment, preparation, dispatch and delivery", asy
   ).toBeVisible();
   await expect(page.locator("#health")).toContainText("Connected");
   await expect(page.locator(".leaflet-container")).toBeVisible();
-  await expect(page.locator(".leaflet-control-attribution")).toContainText(
-    "OpenStreetMap",
-  );
+  await expect(page.locator(".leaflet-image-layer")).toBeVisible();
   const zoom = Number(
     await page.locator("#delivery-map").getAttribute("data-zoom"),
   );

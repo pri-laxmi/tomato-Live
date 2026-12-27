@@ -41,9 +41,8 @@ export class DeliveryMap {
     this.map = L.map(container, {
       zoomControl: false,
       scrollWheelZoom: false,
-      attributionControl: true,
+      attributionControl: false,
     }).setView([12.9716, 77.5946], 14);
-    this.map.attributionControl.setPrefix(false);
     this.map.on("zoomend", () => {
       container.dataset.zoom = String(this.map.getZoom());
     });
@@ -51,23 +50,6 @@ export class DeliveryMap {
     L.control
       .scale({ imperial: false, position: "bottomleft" })
       .addTo(this.map);
-    this.tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      minZoom: 3,
-      keepBuffer: 1,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>',
-    }).addTo(this.map);
-    let tileErrors = 0;
-    this.tiles.on("tileerror", () => {
-      tileErrors++;
-      if (tileErrors >= 2)
-        document.getElementById("map-network").hidden = false;
-    });
-    this.tiles.on("tileload", () => {
-      tileErrors = 0;
-      document.getElementById("map-network").hidden = true;
-    });
     this.outline = L.polyline([], {
       color: "white",
       weight: 9,
@@ -86,6 +68,108 @@ export class DeliveryMap {
       this.map.invalidateSize({ pan: false }),
     );
     this.resize.observe(container);
+    this.paintNeighborhood({ lat: 12.9716, lng: 77.5946 });
+  }
+  paintNeighborhood(center) {
+    if (this.neighborhood) this.neighborhood.remove();
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 1200 900");
+    svg.setAttribute("aria-hidden", "true");
+    const xs = Array.from(
+      { length: 13 },
+      (_, i) => i * 100 + (i > 0 && i < 12 ? Math.sin(i * 2) * 12 : 0),
+    );
+    const ys = Array.from(
+      { length: 13 },
+      (_, i) => i * 75 + (i > 0 && i < 12 ? Math.cos(i * 1.7) * 8 : 0),
+    );
+    let art = '<rect width="1200" height="900" fill="#efeee7"/>';
+    for (let row = 0; row < 12; row++)
+      for (let col = 0; col < 12; col++) {
+        const x = xs[col] + 12,
+          y = ys[row] + 12,
+          w = xs[col + 1] - xs[col] - 24,
+          h = ys[row + 1] - ys[row] - 24;
+        if ((row * 7 + col * 3) % 17 === 0) {
+          art +=
+            '<rect x="' +
+            x +
+            '" y="' +
+            y +
+            '" width="' +
+            w +
+            '" height="' +
+            h +
+            '" rx="12" fill="#d9e5d2"/>';
+          for (let i = 0; i < 3; i++)
+            art +=
+              '<circle cx="' +
+              (x + 15 + i * 16) +
+              '" cy="' +
+              (y + h / 2 + (i % 2) * 6) +
+              '" r="7" fill="#c0d3b5"/>';
+        } else {
+          const color = (row + col) % 3 === 0 ? "#e0dfd6" : "#e5e3da";
+          art +=
+            '<rect x="' +
+            x +
+            '" y="' +
+            y +
+            '" width="' +
+            w * 0.45 +
+            '" height="' +
+            h +
+            '" rx="4" fill="' +
+            color +
+            '" stroke="#d8d7cd" stroke-width="1"/>';
+          art +=
+            '<rect x="' +
+            (x + w * 0.55) +
+            '" y="' +
+            y +
+            '" width="' +
+            w * 0.45 +
+            '" height="' +
+            h * 0.58 +
+            '" rx="4" fill="' +
+            color +
+            '" stroke="#d8d7cd" stroke-width="1"/>';
+          art +=
+            '<rect x="' +
+            (x + w * 0.55) +
+            '" y="' +
+            (y + h * 0.7) +
+            '" width="' +
+            w * 0.45 +
+            '" height="' +
+            h * 0.3 +
+            '" rx="3" fill="#e2dfd5"/>';
+        }
+      }
+    const roads = xs
+      .map((x) => "M" + x + " 0V900")
+      .concat(ys.map((y) => "M0 " + y + "H1200"))
+      .join(" ");
+    art +=
+      '<path d="' +
+      roads +
+      '" fill="none" stroke="#d8d6cb" stroke-width="12"/><path d="' +
+      roads +
+      '" fill="none" stroke="#fffdf6" stroke-width="9"/>';
+    art +=
+      '<path d="M-20 720Q200 580 360 600T750 360T1230 180" fill="none" stroke="#d5d2c4" stroke-width="26"/><path d="M-20 720Q200 580 360 600T750 360T1230 180" fill="none" stroke="#faf5e5" stroke-width="22"/>';
+    art +=
+      '<g font-family="system-ui,sans-serif" font-size="10" fill="#9b9b8e" letter-spacing="1"><text x="450" y="415">GARDEN QUARTER</text><text x="670" y="605">MARKET WALK</text><text x="300" y="710">RIVERSIDE</text></g>';
+    svg.innerHTML = art;
+    this.neighborhood = L.svgOverlay(
+      svg,
+      [
+        [center.lat - 0.012, center.lng - 0.016],
+        [center.lat + 0.012, center.lng + 0.016],
+      ],
+      { interactive: false, opacity: 1 },
+    ).addTo(this.map);
+    this.neighborhood.bringToBack();
   }
   zoomBy(delta) {
     this.map.setZoom(this.map.getZoom() + delta);
@@ -94,6 +178,10 @@ export class DeliveryMap {
     if (this.key !== key || !this.viewport) {
       this.key = key;
       this.viewport = true;
+      const bounds = L.latLngBounds(
+        [...points, ...route].map((p) => [p.lat, p.lng]),
+      );
+      this.paintNeighborhood(bounds.getCenter());
       this.map.invalidateSize({ pan: false });
       this.map.fitBounds(
         L.latLngBounds([...points, ...route].map((p) => [p.lat, p.lng])),

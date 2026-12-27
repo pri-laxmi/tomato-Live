@@ -44,11 +44,11 @@ export async function registerFrontend(app: FastifyInstance) {
     app.get(url, { schema: { hide: true } }, async (_r, s) => {
       s.header("Cache-Control", "no-cache")
         .header("X-Content-Type-Options", "nosniff")
-        .header("Referrer-Policy", "strict-origin-when-cross-origin");
+        .header("Referrer-Policy", "same-origin");
       if (url === "/")
         s.header(
           "Content-Security-Policy",
-          "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+          "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         );
       return s
         .type(asset.type)
